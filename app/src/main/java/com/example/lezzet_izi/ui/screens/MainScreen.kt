@@ -3,8 +3,7 @@ package com.example.lezzet_izi.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -13,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,16 +20,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.lezzet_izi.data.local.PlaceEntity
+import com.example.lezzet_izi.data.local.PublicPlace
+import com.example.lezzet_izi.util.ImageUtils
 import com.example.lezzet_izi.viewmodel.AuthViewModel
 import com.example.lezzet_izi.viewmodel.PlaceViewModel
 import kotlinx.coroutines.launch
-import com.example.lezzet_izi.data.local.PlaceEntity
-import com.example.lezzet_izi.data.repository.PublicPlace
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,9 +41,11 @@ fun MainScreen(
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddSheet by remember { mutableStateOf(false) }
+    var activeCommentPost by remember { mutableStateOf<PublicPlace?>(null) }
 
     val selectedCategory by placeViewModel.selectedCategory.collectAsState()
     val selectedStatus by placeViewModel.selectedStatus.collectAsState()
+    val searchQuery by placeViewModel.searchQuery.collectAsState()
     val publicFeed by placeViewModel.publicFeed.collectAsState()
     val myPlaces by placeViewModel.myPlaces.collectAsState()
 
@@ -107,8 +111,33 @@ fun MainScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { placeViewModel.updateSearchQuery(it) },
+                placeholder = { Text("Mekan, semt veya lezzet ara...", fontSize = 14.sp) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color.Gray) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { placeViewModel.updateSearchQuery("") }) {
+                            Icon(Icons.Default.Close, contentDescription = "Temizle")
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White,
+                    unfocusedContainerColor = Color.White,
+                    focusedBorderColor = amber,
+                    unfocusedBorderColor = Color(0xFFE5E7EB)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(categories) { category ->
@@ -126,16 +155,26 @@ fun MainScreen(
 
             if (selectedTab == 0) {
                 if (publicFeed.isEmpty()) {
-                    EmptyStateBox("Henüz keşfet akışında paylaşım yok.\nSağ alttaki + butonundan ilk mekanı sen paylaş!")
+                    EmptyStateBox("Keşfet akışında eşleşen paylaşım bulunamadı.\nSağ alttaki + butonundan yeni mekan paylaş!")
                 } else {
                     LazyColumn(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        items(publicFeed) { post ->
+                        items(publicFeed, key = { it.id }) { post ->
+                            val isLiked = post.likedBy.contains(placeViewModel.currentUserId)
+                            val isOwner = post.authorId == placeViewModel.currentUserId
+
                             PublicFeedCard(
                                 post = post,
-                                onLike = { placeViewModel.likeFeedPost(post) },
+                                isLiked = isLiked,
+                                isOwner = isOwner,
+                                onLike = { placeViewModel.toggleLikePost(post) },
+                                onCommentClick = { activeCommentPost = post },
+                                onDeletePost = {
+                                    placeViewModel.deletePublicPost(post.id)
+                                    scope.launch { snackbarHostState.showSnackbar("Gönderi keşfet akışından silindi.") }
+                                },
                                 onSaveToRoom = {
                                     placeViewModel.saveFeedItemToRoom(post)
                                     scope.launch {
@@ -173,7 +212,7 @@ fun MainScreen(
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        items(myPlaces) { place ->
+                        items(myPlaces, key = { it.id }) { place ->
                             MyRoomPlaceCard(
                                 place = place,
                                 onDelete = {
@@ -200,69 +239,135 @@ fun MainScreen(
                 }
             )
         }
+
+        if (activeCommentPost != null) {
+            CommentsBottomSheet(
+                post = activeCommentPost!!,
+                placeViewModel = placeViewModel,
+                onDismiss = { activeCommentPost = null }
+            )
+        }
     }
 }
 
 @Composable
-fun PublicFeedCard(post: PublicPlace, onLike: () -> Unit, onSaveToRoom: () -> Unit) {
+fun Base64ImageView(base64String: String?, contentDescription: String?, modifier: Modifier = Modifier) {
+    val bitmap = remember(base64String) { ImageUtils.base64ToBitmap(base64String) }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+fun PublicFeedCard(
+    post: PublicPlace,
+    isLiked: Boolean,
+    isOwner: Boolean,
+    onLike: () -> Unit,
+    onCommentClick: () -> Unit,
+    onDeletePost: () -> Unit,
+    onSaveToRoom: () -> Unit
+) {
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(3.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = Color(0xFFFEF3C7), modifier = Modifier.size(34.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(post.authorName.take(1).uppercase(), fontWeight = FontWeight.Bold, color = Color(0xFFD97706))
+        Column {
+            if (!post.imageBase64.isNullOrBlank()) {
+                Base64ImageView(
+                    base64String = post.imageBase64,
+                    contentDescription = post.placeName,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                )
+            }
+
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = CircleShape, color = Color(0xFFFEF3C7), modifier = Modifier.size(34.dp)) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(post.authorName.take(1).uppercase(), fontWeight = FontWeight.Bold, color = Color(0xFFD97706))
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("@${post.authorName}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("${post.district} • ${post.category}", fontSize = 11.sp, color = Color.Gray)
+                    }
+                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFFFBEB)) {
+                        Text(
+                            text = "★ ${post.rating} • ${post.priceLevel}",
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFB45309)
+                        )
+                    }
+                    if (isOwner) {
+                        IconButton(onClick = onDeletePost, modifier = Modifier.size(28.dp)) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Paylaşımı Sil", tint = Color.Gray)
+                        }
                     }
                 }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("@${post.authorName}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text("${post.district} • ${post.category}", fontSize = 11.sp, color = Color.Gray)
-                }
-                Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFFFBEB)) {
-                    Text(
-                        text = "★ ${post.rating} • ${post.priceLevel}",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFB45309)
-                    )
-                }
-            }
 
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(post.placeName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3E2723))
-            if (post.favoriteDish.isNotBlank()) {
-                Text("Öne Çıkan: ${post.favoriteDish}", fontSize = 13.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Medium)
-            }
-            if (post.note.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(post.note, fontSize = 14.sp, color = Color.DarkGray)
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = Color(0xFFF3F4F6))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextButton(onClick = onLike) {
-                    Icon(Icons.Default.Favorite, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("${post.likesCount} Beğeni", color = Color.DarkGray, fontSize = 13.sp)
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(post.placeName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3E2723))
+                if (post.favoriteDish.isNotBlank()) {
+                    Text("Öne Çıkan: ${post.favoriteDish}", fontSize = 13.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Medium)
                 }
-                FilledTonalButton(
-                    onClick = onSaveToRoom,
-                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFFFEF3C7))
+                if (post.note.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(post.note, fontSize = 14.sp, color = Color.DarkGray)
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = Color(0xFFF3F4F6))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Room'a Kaydet", color = Color(0xFFB45309), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = onLike, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Icon(
+                                imageVector = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                                contentDescription = null,
+                                tint = if (isLiked) Color(0xFFEF4444) else Color.Gray,
+                                modifier = Modifier.size(19.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("${post.likedBy.size}", color = Color.DarkGray, fontSize = 13.sp)
+                        }
+
+                        TextButton(onClick = onCommentClick, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.ChatBubbleOutline,
+                                contentDescription = null,
+                                tint = Color(0xFF3E2723),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Yorumlar", color = Color(0xFF3E2723), fontSize = 13.sp)
+                        }
+                    }
+
+                    FilledTonalButton(
+                        onClick = onSaveToRoom,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFFFEF3C7))
+                    ) {
+                        Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Room'a Kaydet", color = Color(0xFFB45309), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }
@@ -279,13 +384,12 @@ fun MyRoomPlaceCard(place: PlaceEntity, onDelete: () -> Unit) {
     ) {
         Column {
             if (!place.imageUri.isNullOrBlank()) {
-                AsyncImage(
-                    model = Uri.parse(place.imageUri),
+                Base64ImageView(
+                    base64String = place.imageUri,
                     contentDescription = place.placeName,
-                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(160.dp)
+                        .height(170.dp)
                 )
             }
             Column(modifier = Modifier.padding(16.dp)) {
@@ -333,9 +437,94 @@ fun MyRoomPlaceCard(place: PlaceEntity, onDelete: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun CommentsBottomSheet(
+    post: PublicPlace,
+    placeViewModel: PlaceViewModel,
+    onDismiss: () -> Unit
+) {
+    val comments by placeViewModel.getCommentsFlow(post.id).collectAsState(initial = emptyList())
+    var commentText by remember { mutableStateOf("") }
+
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "${post.placeName} - Yorumlar",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF3E2723)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (comments.isEmpty()) {
+                Text(
+                    text = "Henüz yorum yapılmamış. İlk yorumu sen yaz!",
+                    color = Color.Gray,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(vertical = 24.dp)
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 280.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(comments) { comment ->
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFFFBF5),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text("@${comment.authorName}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFD97706))
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(comment.text, fontSize = 14.sp, color = Color(0xFF3E2723))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = commentText,
+                    onValueChange = { commentText = it },
+                    placeholder = { Text("Yorumunu yaz...") },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(
+                    onClick = {
+                        if (commentText.isNotBlank()) {
+                            placeViewModel.sendComment(post.id, commentText)
+                            commentText = ""
+                        }
+                    }
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder", tint = Color(0xFFD97706))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun AddPlaceBottomSheet(
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Float, String, String, String, String?, String, Boolean) -> Unit
+    onSave: (String, String, String, Float, String, String, String, Uri?, String, Boolean) -> Unit
 ) {
     var placeName by remember { mutableStateOf("") }
     var district by remember { mutableStateOf("") }
@@ -385,6 +574,22 @@ fun AddPlaceBottomSheet(
                             .fillMaxWidth()
                             .height(120.dp)
                             .clip(RoundedCornerShape(12.dp))
+                    )
+                }
+            }
+
+            item {
+                Text("Durum", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = status == "VISITED",
+                        onClick = { status = "VISITED" },
+                        label = { Text("✓ Gittim") }
+                    )
+                    FilterChip(
+                        selected = status == "WISHLIST",
+                        onClick = { status = "WISHLIST" },
+                        label = { Text("★ Gideceğim") }
                     )
                 }
             }
@@ -481,7 +686,7 @@ fun AddPlaceBottomSheet(
                         if (placeName.isNotBlank()) {
                             onSave(
                                 placeName, district, category, rating, priceLevel,
-                                favoriteDish, note, selectedImageUri?.toString(), status, shareToFeed
+                                favoriteDish, note, selectedImageUri, status, shareToFeed
                             )
                         }
                     },

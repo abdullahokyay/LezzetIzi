@@ -1,27 +1,14 @@
-package com.example.lezzet_izi.data.repository
+package com.example.lezzet_izi.data.local
 
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
-import com.example.lezzet_izi.data.local.PlaceDao
-import com.example.lezzet_izi.data.local.PlaceEntity
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 
-data class PublicPlace(
-    val id: String = "",
-    val authorName: String = "",
-    val placeName: String = "",
-    val district: String = "",
-    val category: String = "",
-    val rating: Float = 5f,
-    val priceLevel: String = "₺₺",
-    val favoriteDish: String = "",
-    val note: String = "",
-    val likesCount: Int = 0
-)
 
 class PlaceRepository(
     private val placeDao: PlaceDao,
@@ -51,12 +38,14 @@ class PlaceRepository(
                     "priceLevel" to place.priceLevel,
                     "favoriteDish" to place.favoriteDish,
                     "note" to place.note,
-                    "likesCount" to 0,
+                    "imageBase64" to (place.imageUri ?: ""),
+                    "likedBy" to emptyList<String>(),
                     "createdAt" to System.currentTimeMillis()
                 )
                 val docRef = firestore.collection("public_places").add(postMap).await()
                 placeDao.markAsSynced(insertedId, docRef.id)
             } catch (e: Exception) {
+                // İnternet yoksa sadece Room'da kalır (Offline-First)
             }
         }
     }
@@ -72,7 +61,7 @@ class PlaceRepository(
             priceLevel = publicPlace.priceLevel,
             favoriteDish = publicPlace.favoriteDish,
             note = publicPlace.note,
-            imageUri = null,
+            imageUri = publicPlace.imageBase64,
             status = "WISHLIST",
             isSynced = true
         )
@@ -88,8 +77,12 @@ class PlaceRepository(
                     return@addSnapshotListener
                 }
                 val list = snapshot?.documents?.mapNotNull { doc ->
+                    val rawLikedBy = doc.get("likedBy") as? List<*>
+                    val likedByList = rawLikedBy?.mapNotNull { it as? String } ?: emptyList()
+
                     PublicPlace(
                         id = doc.id,
+                        authorId = doc.getString("authorId") ?: "",
                         authorName = doc.getString("authorName") ?: "Anonim",
                         placeName = doc.getString("placeName") ?: "",
                         district = doc.getString("district") ?: "",
@@ -98,7 +91,8 @@ class PlaceRepository(
                         priceLevel = doc.getString("priceLevel") ?: "₺₺",
                         favoriteDish = doc.getString("favoriteDish") ?: "",
                         note = doc.getString("note") ?: "",
-                        likesCount = (doc.getLong("likesCount") ?: 0L).toInt()
+                        imageBase64 = doc.getString("imageBase64"),
+                        likedBy = likedByList
                     )
                 } ?: emptyList()
                 trySend(list)
@@ -106,9 +100,54 @@ class PlaceRepository(
         awaitClose { listener.remove() }
     }
 
-    suspend fun likePost(postId: String, currentLikes: Int) {
-        firestore.collection("public_places").document(postId)
-            .update("likesCount", currentLikes + 1)
+    suspend fun toggleLike(post: PublicPlace) {
+        val docRef = firestore.collection("public_places").document(post.id)
+        if (post.likedBy.contains(currentUserId)) {
+            docRef.update("likedBy", FieldValue.arrayRemove(currentUserId)).await()
+        } else {
+            docRef.update("likedBy", FieldValue.arrayUnion(currentUserId)).await()
+        }
+    }
+
+    suspend fun deletePublicPost(postId: String) {
+        firestore.collection("public_places").document(postId).delete().await()
+    }
+
+    fun getComments(postId: String): Flow<List<PlaceComment>> = callbackFlow {
+        val listener = firestore.collection("public_places")
+            .document(postId)
+            .collection("comments")
+            .orderBy("createdAt", Query.Direction.ASCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    close(error)
+                    return@addSnapshotListener
+                }
+                val list = snapshot?.documents?.mapNotNull { doc ->
+                    PlaceComment(
+                        id = doc.id,
+                        authorName = doc.getString("authorName") ?: "Gurme",
+                        text = doc.getString("text") ?: "",
+                        createdAt = doc.getLong("createdAt") ?: 0L
+                    )
+                } ?: emptyList()
+                trySend(list)
+            }
+        awaitClose { listener.remove() }
+    }
+
+    suspend fun addComment(postId: String, text: String) {
+        if (text.isBlank()) return
+        val commentMap = hashMapOf(
+            "authorName" to (auth.currentUser?.email?.substringBefore("@") ?: "Gurme"),
+            "text" to text.trim(),
+            "createdAt" to System.currentTimeMillis()
+        )
+        firestore.collection("public_places")
+            .document(postId)
+            .collection("comments")
+            .add(commentMap)
+            .await()
     }
 
     suspend fun deletePlace(place: PlaceEntity) {
