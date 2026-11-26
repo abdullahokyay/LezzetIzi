@@ -27,4 +27,15 @@ interface PlaceDao {
 
     @Query("UPDATE places SET isSynced = 1, remoteId = :remoteId WHERE id = :localId")
     suspend fun markAsSynced(localId: Int, remoteId: String)
+
+    @Query("SELECT remoteId FROM places WHERE userId = :userId AND remoteId IS NOT NULL")
+    fun getSavedRemoteIds(userId: String): Flow<List<String>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM places WHERE userId = :userId AND remoteId = :remoteId)")
+    suspend fun isRemotePlaceSaved(userId: String, remoteId: String): Boolean
+    @Query("DELETE FROM places WHERE userId = :userId AND remoteId = :remoteId")
+    suspend fun deleteByRemoteId(userId: String, remoteId: String)
+
+    @Query("UPDATE places SET status = 'VISITED' WHERE id = :placeId")
+    suspend fun markAsVisited(placeId: Int)
 }

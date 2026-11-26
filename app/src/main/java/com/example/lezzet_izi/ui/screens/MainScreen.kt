@@ -1,17 +1,27 @@
 package com.example.lezzet_izi.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -19,19 +29,71 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.example.lezzet_izi.data.local.PlaceEntity
 import com.example.lezzet_izi.data.local.PublicPlace
 import com.example.lezzet_izi.util.ImageUtils
+import com.example.lezzet_izi.util.LocationUtils
 import com.example.lezzet_izi.viewmodel.AuthViewModel
 import com.example.lezzet_izi.viewmodel.PlaceViewModel
 import kotlinx.coroutines.launch
+
+val PLACE_CATEGORIES = listOf(
+    "Kahve",
+    "Tatlı",
+    "Sokak Lezzeti",
+    "Restoran",
+    "Kahvaltı",
+    "Fast Food",
+    "Esnaf Lokantası"
+)
+
+data class PriceOption(
+    val code: String,
+    val label: String,
+    val containerColor: Color,
+    val contentColor: Color
+)
+
+val PRICE_OPTIONS = listOf(
+    PriceOption("₺", "₺ • Uygun", Color(0xFFD1FAE5), Color(0xFF065F46)),
+    PriceOption("₺₺", "₺₺ • Orta", Color(0xFFFEF3C7), Color(0xFFB45309)),
+    PriceOption("₺₺₺", "₺₺₺ • Pahalı", Color(0xFFFEE2E2), Color(0xFF991B1B)),
+    PriceOption("₺₺₺₺", "₺₺₺₺ • Lüks", Color(0xFFF3E8FF), Color(0xFF6B21A8))
+)
+
+fun getPriceOption(priceLevel: String): PriceOption {
+    return PRICE_OPTIONS.find { it.code == priceLevel }
+        ?: PriceOption(priceLevel, priceLevel, Color(0xFFFFFBEB), Color(0xFFB45309))
+}
+
+fun getCategoryIcon(category: String): ImageVector {
+    return when (category) {
+        "Tümü" -> Icons.Default.Apps
+        "Kahve" -> Icons.Default.LocalCafe
+        "Tatlı" -> Icons.Default.Cake
+        "Sokak Lezzeti" -> Icons.Default.Fastfood
+        "Restoran" -> Icons.Default.Restaurant
+        "Kahvaltı" -> Icons.Default.FreeBreakfast
+        "Fast Food" -> Icons.Default.LunchDining
+        "Esnaf Lokantası" -> Icons.Default.SoupKitchen
+        else -> Icons.Default.RestaurantMenu
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,20 +104,23 @@ fun MainScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddSheet by remember { mutableStateOf(false) }
     var activeCommentPost by remember { mutableStateOf<PublicPlace?>(null) }
+    var previewImages by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
 
     val selectedCategory by placeViewModel.selectedCategory.collectAsState()
     val selectedStatus by placeViewModel.selectedStatus.collectAsState()
     val searchQuery by placeViewModel.searchQuery.collectAsState()
     val publicFeed by placeViewModel.publicFeed.collectAsState()
     val myPlaces by placeViewModel.myPlaces.collectAsState()
+    val savedRemoteIds by placeViewModel.savedRemoteIds.collectAsState()
 
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     val espresso = Color(0xFF3E2723)
     val amber = Color(0xFFD97706)
     val creamBg = Color(0xFFFFFBF5)
-    val categories = listOf("Tümü", "Kahve", "Tatlı", "Sokak Lezzeti")
+    val categories = listOf("Tümü") + PLACE_CATEGORIES
 
     Scaffold(
         containerColor = creamBg,
@@ -93,14 +158,14 @@ fun MainScreen(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
                     icon = { Icon(Icons.Default.Explore, contentDescription = null) },
-                    label = { Text("Keşfet (Bulut)") },
+                    label = { Text("Keşfet") },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = amber, selectedTextColor = amber)
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.Bookmark, contentDescription = null) },
-                    label = { Text("Defterim (Room)") },
+                    icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
+                    label = { Text("Defterim") },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = amber, selectedTextColor = amber)
                 )
             }
@@ -141,9 +206,18 @@ fun MainScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(categories) { category ->
+                    val isSelected = selectedCategory == category
                     FilterChip(
-                        selected = selectedCategory == category,
+                        selected = isSelected,
                         onClick = { placeViewModel.selectCategory(category) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = getCategoryIcon(category),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = if (isSelected) Color.White else amber
+                            )
+                        },
                         label = { Text(category) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = amber,
@@ -164,11 +238,19 @@ fun MainScreen(
                         items(publicFeed, key = { it.id }) { post ->
                             val isLiked = post.likedBy.contains(placeViewModel.currentUserId)
                             val isOwner = post.authorId == placeViewModel.currentUserId
+                            val isSaved = savedRemoteIds.contains(post.id)
 
                             PublicFeedCard(
                                 post = post,
                                 isLiked = isLiked,
                                 isOwner = isOwner,
+                                isSaved = isSaved,
+                                onImageClick = { images, index ->
+                                    previewImages = images to index
+                                },
+                                onOpenMaps = {
+                                    LocationUtils.openInMaps(context, post.placeName, post.district)
+                                },
                                 onLike = { placeViewModel.toggleLikePost(post) },
                                 onCommentClick = { activeCommentPost = post },
                                 onDeletePost = {
@@ -176,9 +258,15 @@ fun MainScreen(
                                     scope.launch { snackbarHostState.showSnackbar("Gönderi keşfet akışından silindi.") }
                                 },
                                 onSaveToRoom = {
+                                    val wasSaved = isSaved
                                     placeViewModel.saveFeedItemToRoom(post)
                                     scope.launch {
-                                        snackbarHostState.showSnackbar("'${post.placeName}' Room defterine (Gidilecekler) kaydedildi!")
+                                        val msg = if (wasSaved) {
+                                            "'${post.placeName}' defterinden çıkarıldı."
+                                        } else {
+                                            "'${post.placeName}' defterine (Gidilecekler) eklendi!"
+                                        }
+                                        snackbarHostState.showSnackbar(msg)
                                     }
                                 }
                             )
@@ -206,7 +294,7 @@ fun MainScreen(
                 }
 
                 if (myPlaces.isEmpty()) {
-                    EmptyStateBox("Room defterinde bu filtreye uygun mekan yok.\nYeni mekan ekle veya Keşfet'ten kaydet!")
+                    EmptyStateBox("Defterinde bu filtreye uygun mekan henüz yok.\nYeni mekan ekle veya Keşfet'ten kaydet!")
                 } else {
                     LazyColumn(
                         contentPadding = PaddingValues(16.dp),
@@ -215,9 +303,21 @@ fun MainScreen(
                         items(myPlaces, key = { it.id }) { place ->
                             MyRoomPlaceCard(
                                 place = place,
+                                onImageClick = { images, index ->
+                                    previewImages = images to index
+                                },
+                                onOpenMaps = {
+                                    LocationUtils.openInMaps(context, place.placeName, place.district)
+                                },
+                                onMarkVisited = {
+                                    placeViewModel.markPlaceAsVisited(place)
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("'${place.placeName}' Gittiklerim listesine taşındı!")
+                                    }
+                                },
                                 onDelete = {
                                     placeViewModel.deletePlace(place)
-                                    scope.launch { snackbarHostState.showSnackbar("Kayıt yerel veritabanından silindi.") }
+                                    scope.launch { snackbarHostState.showSnackbar("Mekan defterinden silindi.") }
                                 }
                             )
                         }
@@ -229,11 +329,11 @@ fun MainScreen(
         if (showAddSheet) {
             AddPlaceBottomSheet(
                 onDismiss = { showAddSheet = false },
-                onSave = { name, district, cat, rating, price, dish, note, uri, status, share ->
-                    placeViewModel.addNewPlace(name, district, cat, rating, price, dish, note, uri, status, share)
+                onSave = { name, district, cat, rating, price, dish, note, uris, status, share ->
+                    placeViewModel.addNewPlace(name, district, cat, rating, price, dish, note, uris, status, share)
                     showAddSheet = false
                     scope.launch {
-                        val msg = if (share) "Room'a kaydedildi ve Keşfet'te paylaşıldı!" else "Çevrimdışı olarak Room defterine kaydedildi!"
+                        val msg = if (share) "Defterine kaydedildi ve Keşfet'te paylaşıldı!" else "Özel olarak defterine kaydedildi!"
                         snackbarHostState.showSnackbar(msg)
                     }
                 }
@@ -247,19 +347,208 @@ fun MainScreen(
                 onDismiss = { activeCommentPost = null }
             )
         }
+
+        previewImages?.let { (images, initialIndex) ->
+            FullScreenImageDialog(
+                base64List = images,
+                initialPage = initialIndex,
+                onDismiss = { previewImages = null }
+            )
+        }
     }
 }
 
 @Composable
-fun Base64ImageView(base64String: String?, contentDescription: String?, modifier: Modifier = Modifier) {
-    val bitmap = remember(base64String) { ImageUtils.base64ToBitmap(base64String) }
-    if (bitmap != null) {
-        Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            modifier = modifier
-        )
+fun Base64ImageCarousel(
+    base64List: List<String>,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    onImageClick: ((Int) -> Unit)? = null
+) {
+    if (base64List.isEmpty()) return
+
+    val pagerState = rememberPagerState(pageCount = { base64List.size })
+
+    Box(modifier = modifier) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
+            val bitmap = remember(base64List[page]) { ImageUtils.base64ToBitmap(base64List[page]) }
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (onImageClick != null) {
+                                Modifier.clickable { onImageClick(page) }
+                            } else {
+                                Modifier
+                            }
+                        )
+                )
+            }
+        }
+
+        if (base64List.size > 1) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = Color.Black.copy(alpha = 0.6f),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+            ) {
+                Text(
+                    text = "${pagerState.currentPage + 1} / ${base64List.size}",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun FullScreenImageDialog(
+    base64List: List<String>,
+    initialPage: Int,
+    onDismiss: () -> Unit
+) {
+    if (base64List.isEmpty()) return
+
+    val safeInitialPage = initialPage.coerceIn(0, base64List.lastIndex)
+    val pagerState = rememberPagerState(
+        initialPage = safeInitialPage,
+        pageCount = { base64List.size }
+    )
+
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+
+    LaunchedEffect(pagerState.currentPage) {
+        scale = 1f
+        offset = Offset.Zero
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = scale <= 1.02f,
+                modifier = Modifier.fillMaxSize()
+            ) { page ->
+                val bitmap = remember(base64List[page]) { ImageUtils.base64ToBitmap(base64List[page]) }
+                val transformableState = rememberTransformableState { zoomChange, panChange, _ ->
+                    val newScale = (scale * zoomChange).coerceIn(1f, 4f)
+                    scale = newScale
+                    offset = if (newScale > 1f) {
+                        offset + panChange
+                    } else {
+                        Offset.Zero
+                    }
+                }
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(page) {
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    if (scale > 1f) {
+                                        scale = 1f
+                                        offset = Offset.Zero
+                                    } else {
+                                        scale = 2.5f
+                                    }
+                                }
+                            )
+                        }
+                        .transformable(
+                            state = transformableState,
+                            lockRotationOnZoomPan = true
+                        )
+                ) {
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Tam Ekran Fotoğraf",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer(
+                                    scaleX = scale,
+                                    scaleY = scale,
+                                    translationX = offset.x,
+                                    translationY = offset.y
+                                )
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .align(Alignment.TopCenter),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (base64List.size > 1) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White.copy(alpha = 0.16f)
+                    ) {
+                        Text(
+                            text = "${pagerState.currentPage + 1} / ${base64List.size}",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.width(1.dp))
+                }
+
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(Color.White.copy(alpha = 0.16f), CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Kapat",
+                        tint = Color.White
+                    )
+                }
+            }
+
+            Text(
+                text = "Yakınlaştırmak için çift dokunun veya iki parmağınızla açın",
+                color = Color.White.copy(alpha = 0.7f),
+                fontSize = 12.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 20.dp)
+            )
+        }
     }
 }
 
@@ -268,11 +557,21 @@ fun PublicFeedCard(
     post: PublicPlace,
     isLiked: Boolean,
     isOwner: Boolean,
+    isSaved: Boolean,
+    onImageClick: (List<String>, Int) -> Unit,
+    onOpenMaps: () -> Unit,
     onLike: () -> Unit,
     onCommentClick: () -> Unit,
     onDeletePost: () -> Unit,
     onSaveToRoom: () -> Unit
 ) {
+    val images = remember(post.imagesBase64, post.imageBase64) {
+        post.imagesBase64.ifEmpty {
+            listOfNotNull(post.imageBase64).filter { it.isNotBlank() }
+        }
+    }
+    val priceOption = remember(post.priceLevel) { getPriceOption(post.priceLevel) }
+
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -280,13 +579,14 @@ fun PublicFeedCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
-            if (!post.imageBase64.isNullOrBlank()) {
-                Base64ImageView(
-                    base64String = post.imageBase64,
+            if (images.isNotEmpty()) {
+                Base64ImageCarousel(
+                    base64List = images,
                     contentDescription = post.placeName,
+                    onImageClick = { index -> onImageClick(images, index) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(190.dp)
+                        .height(200.dp)
                 )
             }
 
@@ -300,16 +600,39 @@ fun PublicFeedCard(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("@${post.authorName}", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text("${post.district} • ${post.category}", fontSize = 11.sp, color = Color.Gray)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = getCategoryIcon(post.category),
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp),
+                                tint = Color(0xFFD97706)
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(post.category, fontSize = 11.sp, color = Color.Gray)
+                        }
                     }
-                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFFFBEB)) {
-                        Text(
-                            text = "★ ${post.rating} • ${post.priceLevel}",
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFB45309)
-                        )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFFFBEB)) {
+                            Text(
+                                text = "★ ${post.rating}",
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFB45309)
+                            )
+                        }
+                        Surface(shape = RoundedCornerShape(8.dp), color = priceOption.containerColor) {
+                            Text(
+                                text = priceOption.label,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = priceOption.contentColor
+                            )
+                        }
                     }
                     if (isOwner) {
                         IconButton(onClick = onDeletePost, modifier = Modifier.size(28.dp)) {
@@ -320,7 +643,37 @@ fun PublicFeedCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(post.placeName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3E2723))
+
+                if (post.district.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Surface(
+                        onClick = onOpenMaps,
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFF3F4F6)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = "Haritada Aç",
+                                tint = Color(0xFFDC2626),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "${post.district} • Yol Tarifi",
+                                fontSize = 12.sp,
+                                color = Color(0xFF374151),
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
                 if (post.favoriteDish.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text("Öne Çıkan: ${post.favoriteDish}", fontSize = 13.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Medium)
                 }
                 if (post.note.isNotBlank()) {
@@ -362,11 +715,23 @@ fun PublicFeedCard(
                     FilledTonalButton(
                         onClick = onSaveToRoom,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFFFEF3C7))
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = if (isSaved) Color(0xFFD1FAE5) else Color(0xFFFEF3C7)
+                        )
                     ) {
-                        Icon(Icons.Default.BookmarkAdd, contentDescription = null, tint = Color(0xFFB45309), modifier = Modifier.size(16.dp))
+                        Icon(
+                            imageVector = if (isSaved) Icons.Default.BookmarkAdded else Icons.Default.BookmarkAdd,
+                            contentDescription = null,
+                            tint = if (isSaved) Color(0xFF065F46) else Color(0xFFB45309),
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Room'a Kaydet", color = Color(0xFFB45309), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = if (isSaved) "✓ Defterde" else "Deftere Ekle",
+                            color = if (isSaved) Color(0xFF065F46) else Color(0xFFB45309),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
             }
@@ -375,7 +740,16 @@ fun PublicFeedCard(
 }
 
 @Composable
-fun MyRoomPlaceCard(place: PlaceEntity, onDelete: () -> Unit) {
+fun MyRoomPlaceCard(
+    place: PlaceEntity,
+    onImageClick: (List<String>, Int) -> Unit,
+    onOpenMaps: () -> Unit,
+    onMarkVisited: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val images = remember(place.imageUri) { ImageUtils.decodeImageList(place.imageUri) }
+    val priceOption = remember(place.priceLevel) { getPriceOption(place.priceLevel) }
+
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -383,13 +757,14 @@ fun MyRoomPlaceCard(place: PlaceEntity, onDelete: () -> Unit) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
-            if (!place.imageUri.isNullOrBlank()) {
-                Base64ImageView(
-                    base64String = place.imageUri,
+            if (images.isNotEmpty()) {
+                Base64ImageCarousel(
+                    base64List = images,
                     contentDescription = place.placeName,
+                    onImageClick = { index -> onImageClick(images, index) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(170.dp)
+                        .height(180.dp)
                 )
             }
             Column(modifier = Modifier.padding(16.dp)) {
@@ -408,7 +783,7 @@ fun MyRoomPlaceCard(place: PlaceEntity, onDelete: () -> Unit) {
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (place.isSynced) "☁ Bulutla Eşit" else "📱 Sadece Cihazda (Room)",
+                        text = if (place.isSynced) "🌍 Keşfet'te Yayında" else "🔒 Özel Kayıt",
                         fontSize = 11.sp,
                         color = Color.Gray
                     )
@@ -420,15 +795,84 @@ fun MyRoomPlaceCard(place: PlaceEntity, onDelete: () -> Unit) {
 
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(place.placeName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3E2723))
-                Text("${place.district} • ${place.category} • ★ ${place.rating} (${place.priceLevel})", fontSize = 12.sp, color = Color.Gray)
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = getCategoryIcon(place.category),
+                            contentDescription = null,
+                            modifier = Modifier.size(13.dp),
+                            tint = Color(0xFFD97706)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text("${place.category} • ★ ${place.rating}", fontSize = 12.sp, color = Color.Gray)
+                    }
+                    Surface(shape = RoundedCornerShape(6.dp), color = priceOption.containerColor) {
+                        Text(
+                            text = priceOption.label,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = priceOption.contentColor
+                        )
+                    }
+                }
+
+                if (place.district.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        onClick = onOpenMaps,
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFF3F4F6)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LocationOn,
+                                contentDescription = "Haritada Aç",
+                                tint = Color(0xFFDC2626),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "${place.district} • Haritada Gör",
+                                fontSize = 12.sp,
+                                color = Color(0xFF374151),
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
 
                 if (place.favoriteDish.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text("Favori: ${place.favoriteDish}", fontSize = 13.sp, color = Color(0xFFD97706), fontWeight = FontWeight.Medium)
                 }
                 if (place.note.isNotBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(place.note, fontSize = 13.sp, color = Color.DarkGray)
+                }
+
+                if (place.status == "WISHLIST") {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    FilledTonalButton(
+                        onClick = onMarkVisited,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = Color(0xFFD1FAE5),
+                            contentColor = Color(0xFF065F46)
+                        ),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Gittim Olarak İşaretle", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
                 }
             }
         }
@@ -524,8 +968,11 @@ fun CommentsBottomSheet(
 @Composable
 fun AddPlaceBottomSheet(
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Float, String, String, String, Uri?, String, Boolean) -> Unit
+    onSave: (String, String, String, Float, String, String, String, List<Uri>, String, Boolean) -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
     var placeName by remember { mutableStateOf("") }
     var district by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Kahve") }
@@ -535,12 +982,36 @@ fun AddPlaceBottomSheet(
     var note by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("VISITED") }
     var shareToFeed by remember { mutableStateOf(true) }
-    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var isFetchingLocation by remember { mutableStateOf(false) }
+
+    fun fetchLocation() {
+        scope.launch {
+            isFetchingLocation = true
+            val resolved = LocationUtils.getCurrentDistrictAndCity(context)
+            if (!resolved.isNullOrBlank()) {
+                district = resolved
+            }
+            isFetchingLocation = false
+        }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val granted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            fetchLocation()
+        }
+    }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        selectedImageUri = uri
+        contract = ActivityResultContracts.GetMultipleContents()
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            selectedImageUris = (selectedImageUris + uris).distinct().take(4)
+        }
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
@@ -557,24 +1028,49 @@ fun AddPlaceBottomSheet(
             item {
                 OutlinedButton(
                     onClick = { imagePickerLauncher.launch("image/*") },
+                    enabled = selectedImageUris.size < 4,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (selectedImageUri != null) "Fotoğraf Seçildi (Değiştir)" else "Galeriden Fotoğraf Seç")
-                }
-                if (selectedImageUri != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    AsyncImage(
-                        model = selectedImageUri,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(120.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                    Text(
+                        if (selectedImageUris.isEmpty()) "Galeriden Fotoğraf Seç (En fazla 4)"
+                        else "Fotoğraf Ekle (${selectedImageUris.size}/4)"
                     )
+                }
+
+                if (selectedImageUris.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(selectedImageUris) { uri ->
+                            Box(modifier = Modifier.size(96.dp)) {
+                                AsyncImage(
+                                    model = uri,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(12.dp))
+                                )
+                                IconButton(
+                                    onClick = { selectedImageUris = selectedImageUris - uri },
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(4.dp)
+                                        .size(22.dp)
+                                        .background(Color.Black.copy(alpha = 0.6f), CircleShape)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Kaldır",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -588,7 +1084,10 @@ fun AddPlaceBottomSheet(
                     )
                     FilterChip(
                         selected = status == "WISHLIST",
-                        onClick = { status = "WISHLIST" },
+                        onClick = {
+                            status = "WISHLIST"
+                            shareToFeed = false
+                        },
                         label = { Text("★ Gideceğim") }
                     )
                 }
@@ -604,35 +1103,109 @@ fun AddPlaceBottomSheet(
             }
 
             item {
-                OutlinedTextField(
-                    value = district,
-                    onValueChange = { district = it },
-                    label = { Text("Semt / Şehir (örn: Moda, Kadıköy)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = district,
+                        onValueChange = { district = it },
+                        label = { Text("Semt / Şehir (örn: Moda, Kadıköy)") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledTonalIconButton(
+                        onClick = {
+                            val hasFine = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.ACCESS_FINE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+                            val hasCoarse = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.ACCESS_COARSE_LOCATION
+                            ) == PackageManager.PERMISSION_GRANTED
+
+                            if (hasFine || hasCoarse) {
+                                fetchLocation()
+                            } else {
+                                locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            }
+                        },
+                        enabled = !isFetchingLocation,
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = Color(0xFFFEF3C7),
+                            contentColor = Color(0xFFB45309)
+                        )
+                    ) {
+                        if (isFetchingLocation) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(0xFFB45309)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.MyLocation,
+                                contentDescription = "Konumumu Bul"
+                            )
+                        }
+                    }
+                }
             }
 
             item {
                 Text("Kategori", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Kahve", "Tatlı", "Sokak Lezzeti").forEach { cat ->
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(PLACE_CATEGORIES) { cat ->
+                        val isSelected = category == cat
                         FilterChip(
-                            selected = category == cat,
+                            selected = isSelected,
                             onClick = { category = cat },
-                            label = { Text(cat) }
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = getCategoryIcon(cat),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (isSelected) Color.White else Color(0xFFD97706)
+                                )
+                            },
+                            label = { Text(cat) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFFD97706),
+                                selectedLabelColor = Color.White
+                            )
                         )
                     }
                 }
             }
 
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Fiyat:", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    listOf("₺", "₺₺", "₺₺₺").forEach { price ->
+                Text("Fiyat / Performans Seviyesi", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(PRICE_OPTIONS) { option ->
+                        val isSelected = priceLevel == option.code
                         FilterChip(
-                            selected = priceLevel == price,
-                            onClick = { priceLevel = price },
-                            label = { Text(price) }
+                            selected = isSelected,
+                            onClick = { priceLevel = option.code },
+                            label = {
+                                Text(
+                                    text = option.label,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = option.containerColor.copy(alpha = 0.45f),
+                                labelColor = option.contentColor,
+                                selectedContainerColor = option.contentColor,
+                                selectedLabelColor = Color.White
+                            )
                         )
                     }
                 }
@@ -672,11 +1245,23 @@ fun AddPlaceBottomSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text("Keşfet Akışında Paylaş", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text("Açık olursa diğer kullanıcılar görebilir", fontSize = 11.sp, color = Color.Gray)
+                        Text(
+                            text = if (shareToFeed) "Paylaşılan mekanlar otomatik 'Gittiklerim'e eklenir" else "Sadece senin kişisel defterinde saklanır",
+                            fontSize = 11.sp,
+                            color = Color.Gray
+                        )
                     }
-                    Switch(checked = shareToFeed, onCheckedChange = { shareToFeed = it })
+                    Switch(
+                        checked = shareToFeed,
+                        onCheckedChange = { isChecked ->
+                            shareToFeed = isChecked
+                            if (isChecked) {
+                                status = "VISITED"
+                            }
+                        }
+                    )
                 }
             }
 
@@ -686,7 +1271,7 @@ fun AddPlaceBottomSheet(
                         if (placeName.isNotBlank()) {
                             onSave(
                                 placeName, district, category, rating, priceLevel,
-                                favoriteDish, note, selectedImageUri, status, shareToFeed
+                                favoriteDish, note, selectedImageUris, status, shareToFeed
                             )
                         }
                     },

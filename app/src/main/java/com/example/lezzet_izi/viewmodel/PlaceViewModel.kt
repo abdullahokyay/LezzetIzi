@@ -11,6 +11,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.lezzet_izi.data.repository.PlaceRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaceViewModel(application: Application) : AndroidViewModel(application) {
@@ -81,13 +82,16 @@ class PlaceViewModel(application: Application) : AndroidViewModel(application) {
         priceLevel: String,
         favoriteDish: String,
         note: String,
-        imageUri: Uri?,
+        imageUris: List<Uri>,
         status: String,
         shareToFeed: Boolean
     ) {
         viewModelScope.launch {
-            val base64Image = withContext(Dispatchers.IO) {
-                imageUri?.let { ImageUtils.uriToCompressedBase64(getApplication(), it) }
+            val encodedImages = withContext(Dispatchers.IO) {
+                val base64List = imageUris.take(4).mapNotNull { uri ->
+                    ImageUtils.uriToCompressedBase64(getApplication(), uri)
+                }
+                ImageUtils.encodeImageList(base64List)
             }
 
             val newPlace = PlaceEntity(
@@ -99,16 +103,20 @@ class PlaceViewModel(application: Application) : AndroidViewModel(application) {
                 priceLevel = priceLevel,
                 favoriteDish = favoriteDish,
                 note = note,
-                imageUri = base64Image,
+                imageUri = encodedImages.ifBlank { null },
                 status = status
             )
             repository.addPlace(newPlace, shareToFeed)
         }
     }
 
+    val savedRemoteIds: StateFlow<Set<String>> = flow { emit(Unit) }
+        .flatMapLatest { repository.getSavedRemoteIds() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
     fun saveFeedItemToRoom(publicPlace: PublicPlace) {
         viewModelScope.launch {
-            repository.saveFromFeedToMyRoom(publicPlace)
+            repository.toggleSaveFromFeed(publicPlace)
         }
     }
 
@@ -148,4 +156,10 @@ class PlaceViewModel(application: Application) : AndroidViewModel(application) {
             repository.deletePlace(place)
         }
     }
+    fun markPlaceAsVisited(place: PlaceEntity) {
+        viewModelScope.launch {
+            repository.markPlaceAsVisited(place.id)
+        }
+    }
+
 }
