@@ -187,4 +187,30 @@ class PlaceRepository(
     suspend fun markPlaceAsVisited(placeId: Int) {
         placeDao.markAsVisited(placeId)
     }
+
+    suspend fun updatePlace(place: PlaceEntity) {
+        placeDao.updatePlace(place)
+
+        if (place.isSynced && !place.remoteId.isNullOrBlank()) {
+            try {
+                val imageList = ImageUtils.decodeImageList(place.imageUri)
+                val updates = hashMapOf<String, Any>(
+                    "placeName" to place.placeName,
+                    "district" to place.district,
+                    "category" to place.category,
+                    "rating" to place.rating,
+                    "priceLevel" to place.priceLevel,
+                    "favoriteDish" to place.favoriteDish,
+                    "note" to place.note,
+                    "imageBase64" to (imageList.firstOrNull() ?: ""),
+                    "imagesBase64" to imageList
+                )
+                firestore.collection("public_places")
+                    .document(place.remoteId)
+                    .update(updates)
+                    .await()
+            } catch (_: Exception) {
+            }
+        }
+    }
 }

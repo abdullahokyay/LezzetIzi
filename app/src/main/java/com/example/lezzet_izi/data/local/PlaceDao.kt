@@ -38,4 +38,7 @@ interface PlaceDao {
 
     @Query("UPDATE places SET status = 'VISITED' WHERE id = :placeId")
     suspend fun markAsVisited(placeId: Int)
+
+    @Update
+    suspend fun updatePlace(place: PlaceEntity)
 }

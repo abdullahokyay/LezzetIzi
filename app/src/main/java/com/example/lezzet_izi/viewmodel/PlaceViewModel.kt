@@ -162,4 +162,42 @@ class PlaceViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateExistingPlace(
+        originalPlace: PlaceEntity,
+        placeName: String,
+        district: String,
+        category: String,
+        rating: Float,
+        priceLevel: String,
+        favoriteDish: String,
+        note: String,
+        existingBase64Images: List<String>,
+        newImageUris: List<Uri>,
+        status: String
+    ) {
+        viewModelScope.launch {
+            val encodedImages = withContext(Dispatchers.IO) {
+                val remainingSlots = (4 - existingBase64Images.size).coerceAtLeast(0)
+                val newBase64List = newImageUris.take(remainingSlots).mapNotNull { uri ->
+                    ImageUtils.uriToCompressedBase64(getApplication(), uri)
+                }
+                val combined = (existingBase64Images + newBase64List).take(4)
+                ImageUtils.encodeImageList(combined)
+            }
+
+            val updatedPlace = originalPlace.copy(
+                placeName = placeName.trim(),
+                district = district.trim(),
+                category = category,
+                rating = rating,
+                priceLevel = priceLevel,
+                favoriteDish = favoriteDish.trim(),
+                note = note.trim(),
+                imageUri = encodedImages.ifBlank { null },
+                status = status
+            )
+            repository.updatePlace(updatedPlace)
+        }
+    }
+
 }
