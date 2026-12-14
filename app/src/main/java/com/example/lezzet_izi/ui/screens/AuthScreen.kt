@@ -16,7 +16,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -40,6 +39,11 @@ fun AuthScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
+    var infoMessage by remember { mutableStateOf<String?>(null) }
+    var showForgotPasswordDialog by remember { mutableStateOf(false) }
+    var resetEmail by remember { mutableStateOf("") }
+    var resetDialogError by remember { mutableStateOf<String?>(null) }
+    var isSendingReset by remember { mutableStateOf(false) }
 
     val isLoading by authViewModel.isLoading.collectAsState()
     val authError by authViewModel.errorMessage.collectAsState()
@@ -54,6 +58,7 @@ fun AuthScreen(
     fun submitForm() {
         focusManager.clearFocus()
         localError = null
+        infoMessage = null
         val trimmedEmail = email.trim()
         if (trimmedEmail.isBlank() || password.isBlank()) {
             localError = "Lütfen e-posta ve şifre alanlarını doldurun."
@@ -107,6 +112,7 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(16.dp))
+
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = amber,
@@ -152,6 +158,7 @@ fun AuthScreen(
             )
 
             Spacer(modifier = Modifier.height(28.dp))
+
             Card(
                 shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -181,6 +188,7 @@ fun AuthScreen(
                                     onClick = {
                                         isLoginMode = loginTab
                                         localError = null
+                                        infoMessage = null
                                     },
                                     shape = RoundedCornerShape(11.dp),
                                     color = if (selected) espresso else Color.Transparent,
@@ -218,6 +226,7 @@ fun AuthScreen(
                     )
 
                     Spacer(modifier = Modifier.height(18.dp))
+
                     OutlinedTextField(
                         value = email,
                         onValueChange = {
@@ -250,6 +259,7 @@ fun AuthScreen(
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
+
                     OutlinedTextField(
                         value = password,
                         onValueChange = {
@@ -290,7 +300,57 @@ fun AuthScreen(
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
-
+                    if (isLoginMode) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            TextButton(
+                                onClick = {
+                                    resetEmail = email.trim()
+                                    resetDialogError = null
+                                    showForgotPasswordDialog = true
+                                },
+                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Şifremi Unuttum?",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = amber
+                                )
+                            }
+                        }
+                    }
+                    AnimatedVisibility(visible = !infoMessage.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFD1FAE5),
+                            border = BorderStroke(1.dp, Color(0xFF6EE7B7)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MarkEmailRead,
+                                    contentDescription = null,
+                                    tint = Color(0xFF059669),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = infoMessage ?: "",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF065F46),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
                     AnimatedVisibility(visible = !displayError.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -298,7 +358,7 @@ fun AuthScreen(
                             border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 12.dp)
+                                .padding(top = 10.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -321,7 +381,8 @@ fun AuthScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
+
                     Button(
                         onClick = { submitForm() },
                         enabled = !isLoading,
@@ -360,7 +421,6 @@ fun AuthScreen(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-
             Row(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -387,5 +447,117 @@ fun AuthScreen(
                 }
             }
         }
+    }
+    if (showForgotPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!isSendingReset) showForgotPasswordDialog = false
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(20.dp),
+            icon = {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFFFEF3C7),
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.LockReset,
+                            contentDescription = null,
+                            tint = amber,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+            },
+            title = {
+                Text(
+                    text = "Şifreni Sıfırla",
+                    fontWeight = FontWeight.Bold,
+                    color = espresso,
+                    fontSize = 18.sp
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Hesabına kayıtlı e-posta adresini gir, şifre sıfırlama bağlantısını hemen gönderelim.",
+                        fontSize = 13.sp,
+                        color = Color(0xFF4B5563)
+                    )
+                    OutlinedTextField(
+                        value = resetEmail,
+                        onValueChange = {
+                            resetEmail = it
+                            resetDialogError = null
+                        },
+                        label = { Text("E-posta Adresi") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = amber,
+                            focusedLabelColor = espresso
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!resetDialogError.isNullOrBlank()) {
+                        Text(
+                            text = resetDialogError ?: "",
+                            color = Color(0xFFDC2626),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (resetEmail.trim().isBlank()) {
+                            resetDialogError = "Lütfen geçerli bir e-posta adresi gir."
+                            return@Button
+                        }
+                        isSendingReset = true
+                        resetDialogError = null
+                        authViewModel.sendPasswordReset(
+                            email = resetEmail.trim(),
+                            onSuccess = {
+                                isSendingReset = false
+                                showForgotPasswordDialog = false
+                                localError = null
+                                infoMessage = "'${resetEmail.trim()}' adresine şifre sıfırlama bağlantısı gönderildi! Spam klasörünü de kontrol etmeyi unutma."
+                            },
+                            onError = { err ->
+                                isSendingReset = false
+                                resetDialogError = err
+                            }
+                        )
+                    },
+                    enabled = !isSendingReset,
+                    colors = ButtonDefaults.buttonColors(containerColor = espresso),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    if (isSendingReset) {
+                        CircularProgressIndicator(
+                            color = Color(0xFFFBBF24),
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
+                        Text("Bağlantı Gönder", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showForgotPasswordDialog = false },
+                    enabled = !isSendingReset
+                ) {
+                    Text("İptal", color = Color.Gray)
+                }
+            }
+        )
     }
 }

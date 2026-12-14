@@ -58,4 +58,26 @@ class AuthViewModel : ViewModel() {
         auth.signOut()
         _isLoggedIn.value = false
     }
+    fun sendPasswordReset(
+        email: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val trimmedEmail = email.trim()
+        if (trimmedEmail.isBlank()) {
+            onError("Lütfen e-posta adresinizi girin.")
+            return
+        }
+
+        FirebaseAuth.getInstance().sendPasswordResetEmail(trimmedEmail)
+            .addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    onSuccess()
+                } else {
+                    val errorMsg = task.exception?.localizedMessage
+                        ?: "Sıfırlama bağlantısı gönderilemedi. E-posta adresini kontrol et."
+                    onError(errorMsg)
+                }
+            }
+    }
 }
