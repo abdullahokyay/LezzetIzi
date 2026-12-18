@@ -1,6 +1,7 @@
 package com.example.lezzet_izi.ui.screens
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import com.example.lezzet_izi.data.local.PlaceEntity
 import com.example.lezzet_izi.data.local.PublicPlace
@@ -55,6 +57,7 @@ import com.example.lezzet_izi.util.LocationUtils
 import com.example.lezzet_izi.viewmodel.AuthViewModel
 import com.example.lezzet_izi.viewmodel.PlaceViewModel
 import com.google.firebase.auth.FirebaseAuth
+import java.io.File
 import kotlinx.coroutines.launch
 
 val PLACE_CATEGORIES = listOf(
@@ -105,6 +108,15 @@ fun getCategoryIcon(category: String): ImageVector {
         "Esnaf Lokantası" -> Icons.Default.SoupKitchen
         else -> Icons.Default.RestaurantMenu
     }
+}
+
+private fun createCameraImageUri(context: Context): Uri {
+    val imageFile = File.createTempFile("lezzet_${System.currentTimeMillis()}", ".jpg", context.cacheDir)
+    return FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        imageFile
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -2033,6 +2045,7 @@ fun AddPlaceBottomSheet(
     var status by remember { mutableStateOf("VISITED") }
     var shareToFeed by remember { mutableStateOf(true) }
     var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var isFetchingLocation by remember { mutableStateOf(false) }
 
     fun fetchLocation() {
@@ -2064,6 +2077,26 @@ fun AddPlaceBottomSheet(
         }
     }
 
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCameraUri
+        if (success && uri != null) {
+            selectedImageUris = (selectedImageUris + uri).distinct().take(4)
+        }
+        pendingCameraUri = null
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val uri = createCameraImageUri(context)
+            pendingCameraUri = uri
+            cameraLauncher.launch(uri)
+        }
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
         LazyColumn(
             modifier = Modifier
@@ -2076,18 +2109,45 @@ fun AddPlaceBottomSheet(
             }
 
             item {
-                OutlinedButton(
-                    onClick = { imagePickerLauncher.launch("image/*") },
-                    enabled = selectedImageUris.size < 4,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        if (selectedImageUris.isEmpty()) "Galeriden Fotoğraf Seç (En fazla 4)"
-                        else "Fotoğraf Ekle (${selectedImageUris.size}/4)"
-                    )
+                    OutlinedButton(
+                        onClick = { imagePickerLauncher.launch("image/*") },
+                        enabled = selectedImageUris.size < 4,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (selectedImageUris.isEmpty()) "Galeri" else "Galeri (${selectedImageUris.size}/4)",
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            val hasCamera = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.CAMERA
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasCamera) {
+                                val uri = createCameraImageUri(context)
+                                pendingCameraUri = uri
+                                cameraLauncher.launch(uri)
+                            } else {
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                        enabled = selectedImageUris.size < 4,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Kamera", fontSize = 13.sp)
+                    }
                 }
 
                 if (selectedImageUris.isNotEmpty()) {
@@ -2362,6 +2422,7 @@ fun EditPlaceBottomSheet(
         mutableStateOf(ImageUtils.decodeImageList(place.imageUri))
     }
     var newImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var isFetchingLocation by remember { mutableStateOf(false) }
 
     val totalImageCount = existingBase64Images.size + newImageUris.size
@@ -2396,6 +2457,27 @@ fun EditPlaceBottomSheet(
         }
     }
 
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val uri = pendingCameraUri
+        if (success && uri != null) {
+            val maxAllowed = (4 - existingBase64Images.size).coerceAtLeast(0)
+            newImageUris = (newImageUris + uri).distinct().take(maxAllowed)
+        }
+        pendingCameraUri = null
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val uri = createCameraImageUri(context)
+            pendingCameraUri = uri
+            cameraLauncher.launch(uri)
+        }
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
         LazyColumn(
             modifier = Modifier
@@ -2408,18 +2490,45 @@ fun EditPlaceBottomSheet(
             }
 
             item {
-                OutlinedButton(
-                    onClick = { imagePickerLauncher.launch("image/*") },
-                    enabled = totalImageCount < 4,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        if (totalImageCount == 0) "Galeriden Fotoğraf Seç (En fazla 4)"
-                        else "Fotoğraf Ekle ($totalImageCount/4)"
-                    )
+                    OutlinedButton(
+                        onClick = { imagePickerLauncher.launch("image/*") },
+                        enabled = totalImageCount < 4,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (totalImageCount == 0) "Galeri" else "Galeri ($totalImageCount/4)",
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            val hasCamera = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.CAMERA
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasCamera) {
+                                val uri = createCameraImageUri(context)
+                                pendingCameraUri = uri
+                                cameraLauncher.launch(uri)
+                            } else {
+                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                        enabled = totalImageCount < 4,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Kamera", fontSize = 13.sp)
+                    }
                 }
 
                 if (totalImageCount > 0) {
