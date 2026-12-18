@@ -162,13 +162,12 @@ fun MainScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val espresso = Color(0xFF2C1A12)
-    val amber = Color(0xFFD97706)
-    val creamBg = Color(0xFFF8F4EE)
+    val colors = MaterialTheme.colorScheme
+    val amber = colors.secondary
     val categories = listOf("Tümü") + PLACE_CATEGORIES
 
     Scaffold(
-        containerColor = creamBg,
+        containerColor = colors.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             CompactBrandHeader(
@@ -186,15 +185,15 @@ fun MainScreen(
             if (selectedTab != 2) {
                 ExtendedFloatingActionButton(
                     onClick = { showAddSheet = true },
-                    containerColor = espresso,
-                    contentColor = Color.White,
+                    containerColor = colors.primary,
+                    contentColor = colors.onPrimary,
                     shape = RoundedCornerShape(18.dp),
                     elevation = FloatingActionButtonDefaults.elevation(6.dp),
                     icon = {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = null,
-                            tint = Color(0xFFFBBF24)
+                            tint = if (colors.primary == Color(0xFFFBBF24)) colors.onPrimary else Color(0xFFFBBF24)
                         )
                     },
                     text = { Text("Mekan Ekle", fontWeight = FontWeight.Bold, fontSize = 14.sp) }
@@ -203,12 +202,12 @@ fun MainScreen(
         },
         bottomBar = {
             Surface(
-                color = Color.White,
+                color = colors.surface,
                 shadowElevation = 12.dp,
-                border = BorderStroke(1.dp, Color(0xFFEDE6DC))
+                border = BorderStroke(1.dp, colors.outline)
             ) {
                 NavigationBar(
-                    containerColor = Color.White,
+                    containerColor = colors.surface,
                     tonalElevation = 0.dp,
                     modifier = Modifier.height(68.dp)
                 ) {
@@ -218,11 +217,11 @@ fun MainScreen(
                         icon = { Icon(Icons.Default.Explore, contentDescription = null) },
                         label = { Text("Keşfet", fontWeight = FontWeight.SemiBold, fontSize = 11.sp) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = espresso,
-                            selectedTextColor = espresso,
-                            unselectedIconColor = Color.Gray,
-                            unselectedTextColor = Color.Gray,
-                            indicatorColor = Color(0xFFFEF3C7)
+                            selectedIconColor = colors.onPrimaryContainer,
+                            selectedTextColor = colors.onSurface,
+                            unselectedIconColor = colors.onSurfaceVariant,
+                            unselectedTextColor = colors.onSurfaceVariant,
+                            indicatorColor = colors.primaryContainer
                         )
                     )
                     NavigationBarItem(
@@ -231,11 +230,11 @@ fun MainScreen(
                         icon = { Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null) },
                         label = { Text("Defterim", fontWeight = FontWeight.SemiBold, fontSize = 11.sp) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = espresso,
-                            selectedTextColor = espresso,
-                            unselectedIconColor = Color.Gray,
-                            unselectedTextColor = Color.Gray,
-                            indicatorColor = Color(0xFFFEF3C7)
+                            selectedIconColor = colors.onPrimaryContainer,
+                            selectedTextColor = colors.onSurface,
+                            unselectedIconColor = colors.onSurfaceVariant,
+                            unselectedTextColor = colors.onSurfaceVariant,
+                            indicatorColor = colors.primaryContainer
                         )
                     )
                     NavigationBarItem(
@@ -249,11 +248,11 @@ fun MainScreen(
                         icon = { Icon(Icons.Default.Person, contentDescription = null) },
                         label = { Text("Profil", fontWeight = FontWeight.SemiBold, fontSize = 11.sp) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = espresso,
-                            selectedTextColor = espresso,
-                            unselectedIconColor = Color.Gray,
-                            unselectedTextColor = Color.Gray,
-                            indicatorColor = Color(0xFFFEF3C7)
+                            selectedIconColor = colors.onPrimaryContainer,
+                            selectedTextColor = colors.onSurface,
+                            unselectedIconColor = colors.onSurfaceVariant,
+                            unselectedTextColor = colors.onSurfaceVariant,
+                            indicatorColor = colors.primaryContainer
                         )
                     )
                 }
@@ -268,8 +267,8 @@ fun MainScreen(
             if (selectedTab != 2) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE7DFD5)),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outline),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
@@ -281,7 +280,7 @@ fun MainScreen(
                             Text(
                                 text = "Mekan, semt veya lezzet ara...",
                                 fontSize = 13.sp,
-                                color = Color(0xFF8D7F77)
+                                color = colors.onSurfaceVariant
                             )
                         },
                         leadingIcon = {
@@ -302,7 +301,7 @@ fun MainScreen(
                                         Icon(
                                             imageVector = Icons.Default.Close,
                                             contentDescription = "Temizle",
-                                            tint = Color.Gray,
+                                            tint = colors.onSurfaceVariant,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -315,14 +314,14 @@ fun MainScreen(
                                         Icon(
                                             imageVector = Icons.Default.Sort,
                                             contentDescription = "Sırala",
-                                            tint = if (selectedSort == SortOption.NEWEST) Color(0xFF786B63) else amber,
+                                            tint = if (selectedSort == SortOption.NEWEST) colors.onSurfaceVariant else amber,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
                                     DropdownMenu(
                                         expanded = showSortMenu,
                                         onDismissRequest = { showSortMenu = false },
-                                        modifier = Modifier.background(Color.White)
+                                        modifier = Modifier.background(colors.surface)
                                     ) {
                                         val options = if (selectedTab == 0) {
                                             SortOption.entries
@@ -335,7 +334,7 @@ fun MainScreen(
                                                     Text(
                                                         text = option.label,
                                                         fontWeight = if (selectedSort == option) FontWeight.Bold else FontWeight.Normal,
-                                                        color = if (selectedSort == option) amber else espresso
+                                                        color = if (selectedSort == option) amber else colors.onSurface
                                                     )
                                                 },
                                                 leadingIcon = {
@@ -360,8 +359,10 @@ fun MainScreen(
                         },
                         singleLine = true,
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White,
+                            focusedContainerColor = colors.surface,
+                            unfocusedContainerColor = colors.surface,
+                            focusedTextColor = colors.onSurface,
+                            unfocusedTextColor = colors.onSurface,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent
                         ),
@@ -385,7 +386,7 @@ fun MainScreen(
                                     imageVector = getCategoryIcon(category),
                                     contentDescription = null,
                                     modifier = Modifier.size(15.dp),
-                                    tint = if (isSelected) Color.White else amber
+                                    tint = if (isSelected) colors.onPrimary else amber
                                 )
                             },
                             label = {
@@ -397,15 +398,15 @@ fun MainScreen(
                             },
                             shape = CircleShape,
                             colors = FilterChipDefaults.filterChipColors(
-                                containerColor = Color.White,
-                                labelColor = espresso,
-                                selectedContainerColor = espresso,
-                                selectedLabelColor = Color.White
+                                containerColor = colors.surface,
+                                labelColor = colors.onSurface,
+                                selectedContainerColor = colors.primary,
+                                selectedLabelColor = colors.onPrimary
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = isSelected,
-                                borderColor = Color(0xFFE7DFD5)
+                                borderColor = colors.outline
                             )
                         )
                     }
@@ -481,14 +482,14 @@ fun MainScreen(
                             Surface(
                                 onClick = { placeViewModel.selectStatus(code) },
                                 shape = CircleShape,
-                                color = if (isSelected) amber else Color.White,
-                                border = BorderStroke(1.dp, if (isSelected) amber else Color(0xFFE7DFD5))
+                                color = if (isSelected) amber else colors.surface,
+                                border = BorderStroke(1.dp, if (isSelected) amber else colors.outline)
                             ) {
                                 Text(
                                     text = label,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Color.White else espresso,
+                                    color = if (isSelected) Color.White else colors.onSurface,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                 )
                             }
@@ -647,8 +648,8 @@ fun CompactBrandHeader(
     onProfileClick: () -> Unit,
     onLogout: () -> Unit
 ) {
-    val espresso = Color(0xFF2C1A12)
-    val amber = Color(0xFFD97706)
+    val colors = MaterialTheme.colorScheme
+    val amber = colors.secondary
     val subtitle = when (selectedTab) {
         0 -> "Topluluk Keşifleri"
         1 -> "Kişisel Lezzet Defterim"
@@ -666,14 +667,14 @@ fun CompactBrandHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = espresso,
+                color = colors.primary,
                 modifier = Modifier.size(38.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.LocalCafe,
                         contentDescription = null,
-                        tint = Color(0xFFFBBF24),
+                        tint = if (colors.primary == Color(0xFFFBBF24)) colors.onPrimary else Color(0xFFFBBF24),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -685,7 +686,7 @@ fun CompactBrandHeader(
                         text = "Lezzetİzi",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = espresso,
+                        color = colors.onBackground,
                         letterSpacing = (-0.5).sp
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -698,7 +699,7 @@ fun CompactBrandHeader(
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = Color(0xFF786B63),
+                    color = colors.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -712,15 +713,15 @@ fun CompactBrandHeader(
                 Surface(
                     onClick = onProfileClick,
                     shape = CircleShape,
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE7DFD5)),
+                    color = colors.surface,
+                    border = BorderStroke(1.dp, colors.outline),
                     modifier = Modifier.size(36.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.PersonOutline,
                             contentDescription = "Profil",
-                            tint = espresso,
+                            tint = colors.onSurface,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -729,15 +730,15 @@ fun CompactBrandHeader(
             Surface(
                 onClick = onLogout,
                 shape = CircleShape,
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE7DFD5)),
+                color = colors.surface,
+                border = BorderStroke(1.dp, colors.outline),
                 modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Logout,
                         contentDescription = "Çıkış Yap",
-                        tint = Color(0xFF991B1B),
+                        tint = colors.error,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -897,6 +898,7 @@ fun PublicFeedCard(
     onDeletePost: () -> Unit,
     onSaveToRoom: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val images = remember(post.imagesBase64, post.imageBase64) {
         post.imagesBase64.ifEmpty {
             listOfNotNull(post.imageBase64).filter { it.isNotBlank() }
@@ -907,8 +909,8 @@ fun PublicFeedCard(
 
     Card(
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFEAE2D6)),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.outline),
         elevation = CardDefaults.cardElevation(4.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1039,8 +1041,8 @@ fun PublicFeedCard(
                 if (post.favoriteDish.isNotBlank()) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFFFFBEB),
-                        border = BorderStroke(1.dp, Color(0xFFFDE68A))
+                        color = colors.primaryContainer,
+                        border = BorderStroke(1.dp, colors.secondary.copy(alpha = 0.4f))
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1049,14 +1051,14 @@ fun PublicFeedCard(
                             Icon(
                                 imageVector = Icons.Default.RestaurantMenu,
                                 contentDescription = null,
-                                tint = Color(0xFFD97706),
+                                tint = colors.secondary,
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Öne Çıkan: ${post.favoriteDish}",
                                 fontSize = 12.sp,
-                                color = Color(0xFF92400E),
+                                color = colors.onPrimaryContainer,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -1068,7 +1070,7 @@ fun PublicFeedCard(
                     Text(
                         text = post.note,
                         fontSize = 13.sp,
-                        color = Color(0xFF374151),
+                        color = colors.onSurface,
                         lineHeight = 19.sp
                     )
                 }
@@ -1076,7 +1078,7 @@ fun PublicFeedCard(
                 if (post.favoriteDish.isNotBlank() || post.note.isNotBlank()) {
                     HorizontalDivider(
                         modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
-                        color = Color(0xFFF3EFEA)
+                        color = colors.outline
                     )
                 }
 
@@ -1090,13 +1092,13 @@ fun PublicFeedCard(
                             Icon(
                                 imageVector = if (isLiked) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                 contentDescription = null,
-                                tint = if (isLiked) Color(0xFFEF4444) else Color(0xFF4B5563),
+                                tint = if (isLiked) Color(0xFFEF4444) else colors.onSurfaceVariant,
                                 modifier = Modifier.size(19.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "${post.likedBy.size}",
-                                color = Color(0xFF2C1A12),
+                                color = colors.onSurface,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -1106,13 +1108,13 @@ fun PublicFeedCard(
                             Icon(
                                 imageVector = Icons.Default.ChatBubbleOutline,
                                 contentDescription = null,
-                                tint = Color(0xFF2C1A12),
+                                tint = colors.onSurface,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = "Yorumlar",
-                                color = Color(0xFF2C1A12),
+                                color = colors.onSurface,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium
                             )
@@ -1124,19 +1126,19 @@ fun PublicFeedCard(
                         shape = RoundedCornerShape(12.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = if (isSaved) Color(0xFFD1FAE5) else Color(0xFFFEF3C7)
+                            containerColor = if (isSaved) Color(0xFFD1FAE5) else colors.primaryContainer
                         )
                     ) {
                         Icon(
                             imageVector = if (isSaved) Icons.Default.BookmarkAdded else Icons.Default.BookmarkAdd,
                             contentDescription = null,
-                            tint = if (isSaved) Color(0xFF065F46) else Color(0xFFB45309),
+                            tint = if (isSaved) Color(0xFF065F46) else colors.onPrimaryContainer,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (isSaved) "Defterde" else "Deftere Ekle",
-                            color = if (isSaved) Color(0xFF065F46) else Color(0xFFB45309),
+                            color = if (isSaved) Color(0xFF065F46) else colors.onPrimaryContainer,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -1156,14 +1158,15 @@ fun MyRoomPlaceCard(
     onMarkVisited: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val images = remember(place.imageUri) { ImageUtils.decodeImageList(place.imageUri) }
     val priceOption = remember(place.priceLevel) { getPriceOption(place.priceLevel) }
     val heroHeight = if (images.isNotEmpty()) 225.dp else 155.dp
 
     Card(
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFEAE2D6)),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.outline),
         elevation = CardDefaults.cardElevation(3.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1283,8 +1286,8 @@ fun MyRoomPlaceCard(
                     if (place.favoriteDish.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFFFFFBEB),
-                            border = BorderStroke(1.dp, Color(0xFFFDE68A))
+                            color = colors.primaryContainer,
+                            border = BorderStroke(1.dp, colors.secondary.copy(alpha = 0.4f))
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1293,14 +1296,14 @@ fun MyRoomPlaceCard(
                                 Icon(
                                     imageVector = Icons.Default.RestaurantMenu,
                                     contentDescription = null,
-                                    tint = Color(0xFFD97706),
+                                    tint = colors.secondary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Favori: ${place.favoriteDish}",
                                     fontSize = 12.sp,
-                                    color = Color(0xFF92400E),
+                                    color = colors.onPrimaryContainer,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -1312,7 +1315,7 @@ fun MyRoomPlaceCard(
                         Text(
                             text = place.note,
                             fontSize = 13.sp,
-                            color = Color(0xFF374151),
+                            color = colors.onSurface,
                             lineHeight = 19.sp
                         )
                     }
@@ -1346,6 +1349,7 @@ fun ProfileAndStatsScreen(
     currentUserId: String,
     onLogout: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val currentUser = remember { FirebaseAuth.getInstance().currentUser }
     val email = currentUser?.email ?: "gurme@lezzetizi.app"
     val username = email.substringBefore("@")
@@ -1520,8 +1524,8 @@ fun ProfileAndStatsScreen(
             item {
                 Card(
                     shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    border = BorderStroke(1.dp, Color(0xFFEAE2D6)),
+                    colors = CardDefaults.cardColors(containerColor = colors.surface),
+                    border = BorderStroke(1.dp, colors.outline),
                     elevation = CardDefaults.cardElevation(2.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1549,24 +1553,24 @@ fun ProfileAndStatsScreen(
                             Text(
                                 text = "Favori Keşif Bölgesi",
                                 fontSize = 12.sp,
-                                color = Color.Gray
+                                color = colors.onSurfaceVariant
                             )
                             Text(
                                 text = topDistrict.key,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2C1A12)
+                                color = colors.onSurface
                             )
                         }
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = Color(0xFFFFFBEB)
+                            color = colors.primaryContainer
                         ) {
                             Text(
                                 text = "${topDistrict.value} mekan",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFB45309),
+                                color = colors.onPrimaryContainer,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
@@ -1578,8 +1582,8 @@ fun ProfileAndStatsScreen(
         item {
             Card(
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Color(0xFFEAE2D6)),
+                colors = CardDefaults.cardColors(containerColor = colors.surface),
+                border = BorderStroke(1.dp, colors.outline),
                 elevation = CardDefaults.cardElevation(2.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1588,7 +1592,7 @@ fun ProfileAndStatsScreen(
                         text = "Kategori Dağılımı",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF2C1A12)
+                        color = colors.onSurface
                     )
                     Spacer(modifier = Modifier.height(12.dp))
 
@@ -1596,7 +1600,7 @@ fun ProfileAndStatsScreen(
                         Text(
                             text = "Henüz kayıtlı mekanın yok. Defterine mekan ekledikçe lezzet haritan burada oluşacak!",
                             fontSize = 13.sp,
-                            color = Color.Gray
+                            color = colors.onSurfaceVariant
                         )
                     } else {
                         val total = myPlaces.size.coerceAtLeast(1)
@@ -1614,7 +1618,7 @@ fun ProfileAndStatsScreen(
                                         Icon(
                                             imageVector = getCategoryIcon(cat),
                                             contentDescription = null,
-                                            tint = Color(0xFFD97706),
+                                            tint = colors.secondary,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
@@ -1622,13 +1626,13 @@ fun ProfileAndStatsScreen(
                                             text = cat,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF2C1A12)
+                                            color = colors.onSurface
                                         )
                                     }
                                     Text(
                                         text = "$count mekan (%$percentage)",
                                         fontSize = 12.sp,
-                                        color = Color.Gray,
+                                        color = colors.onSurfaceVariant,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -1639,8 +1643,8 @@ fun ProfileAndStatsScreen(
                                         .fillMaxWidth()
                                         .height(8.dp)
                                         .clip(RoundedCornerShape(4.dp)),
-                                    color = Color(0xFFD97706),
-                                    trackColor = Color(0xFFFEF3C7)
+                                    color = colors.secondary,
+                                    trackColor = colors.primaryContainer
                                 )
                             }
 
@@ -1660,8 +1664,8 @@ fun ProfileAndStatsScreen(
                     .fillMaxWidth()
                     .height(48.dp),
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFDC2626))
+                border = BorderStroke(1.dp, colors.error.copy(alpha = 0.6f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.error)
             ) {
                 Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1682,10 +1686,11 @@ fun StatMetricCard(
     containerColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val colors = MaterialTheme.colorScheme
     Card(
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFEAE2D6)),
+        colors = CardDefaults.cardColors(containerColor = colors.surface),
+        border = BorderStroke(1.dp, colors.outline),
         elevation = CardDefaults.cardElevation(2.dp),
         modifier = modifier
     ) {
@@ -1709,18 +1714,18 @@ fun StatMetricCard(
                 text = value,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF2C1A12)
+                color = colors.onSurface
             )
             Text(
                 text = title,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF374151)
+                color = colors.onSurface
             )
             Text(
                 text = subtitle,
                 fontSize = 11.sp,
-                color = Color.Gray
+                color = colors.onSurfaceVariant
             )
         }
     }
@@ -1948,10 +1953,11 @@ fun CommentsBottomSheet(
     placeViewModel: PlaceViewModel,
     onDismiss: () -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val comments by placeViewModel.getCommentsFlow(post.id).collectAsState(initial = emptyList())
     var commentText by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1961,14 +1967,14 @@ fun CommentsBottomSheet(
                 text = "${post.placeName} - Yorumlar",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF2C1A12)
+                color = colors.onSurface
             )
             Spacer(modifier = Modifier.height(12.dp))
 
             if (comments.isEmpty()) {
                 Text(
                     text = "Henüz yorum yapılmamış. İlk yorumu sen yaz!",
-                    color = Color.Gray,
+                    color = colors.onSurfaceVariant,
                     fontSize = 13.sp,
                     modifier = Modifier.padding(vertical = 24.dp)
                 )
@@ -1982,13 +1988,13 @@ fun CommentsBottomSheet(
                     items(comments) { comment ->
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFF8F4EE),
+                            color = colors.surfaceVariant,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text("@${comment.authorName}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFD97706))
+                                Text("@${comment.authorName}", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = colors.secondary)
                                 Spacer(modifier = Modifier.height(2.dp))
-                                Text(comment.text, fontSize = 14.sp, color = Color(0xFF2C1A12))
+                                Text(comment.text, fontSize = 14.sp, color = colors.onSurface)
                             }
                         }
                     }
@@ -2019,7 +2025,7 @@ fun CommentsBottomSheet(
                         }
                     }
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder", tint = Color(0xFFD97706))
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder", tint = colors.secondary)
                 }
             }
         }
@@ -2034,6 +2040,7 @@ fun AddPlaceBottomSheet(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
 
     var placeName by remember { mutableStateOf("") }
     var district by remember { mutableStateOf("") }
@@ -2097,7 +2104,7 @@ fun AddPlaceBottomSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2105,7 +2112,7 @@ fun AddPlaceBottomSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Text("Yeni Mekan Kaydet", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2C1A12))
+                Text("Yeni Mekan Kaydet", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
             }
 
             item {
@@ -2185,7 +2192,7 @@ fun AddPlaceBottomSheet(
             }
 
             item {
-                Text("Durum", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Durum", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = status == "VISITED",
@@ -2248,15 +2255,15 @@ fun AddPlaceBottomSheet(
                         modifier = Modifier.size(52.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color(0xFFFEF3C7),
-                            contentColor = Color(0xFFB45309)
+                            containerColor = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer
                         )
                     ) {
                         if (isFetchingLocation) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp,
-                                color = Color(0xFFB45309)
+                                color = colors.onPrimaryContainer
                             )
                         } else {
                             Icon(
@@ -2269,7 +2276,7 @@ fun AddPlaceBottomSheet(
             }
 
             item {
-                Text("Kategori", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Kategori", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(PLACE_CATEGORIES) { cat ->
@@ -2282,12 +2289,12 @@ fun AddPlaceBottomSheet(
                                     imageVector = getCategoryIcon(cat),
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
-                                    tint = if (isSelected) Color.White else Color(0xFFD97706)
+                                    tint = if (isSelected) Color.White else colors.secondary
                                 )
                             },
                             label = { Text(cat) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFFD97706),
+                                selectedContainerColor = colors.secondary,
                                 selectedLabelColor = Color.White
                             )
                         )
@@ -2296,7 +2303,7 @@ fun AddPlaceBottomSheet(
             }
 
             item {
-                Text("Fiyat / Performans Seviyesi", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Fiyat / Performans Seviyesi", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(PRICE_OPTIONS) { option ->
@@ -2322,7 +2329,7 @@ fun AddPlaceBottomSheet(
             }
 
             item {
-                Text("Puan: ${String.format("%.1f", rating)} / 5.0", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Puan: ${String.format("%.1f", rating)} / 5.0", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 Slider(
                     value = rating,
                     onValueChange = { rating = it },
@@ -2356,11 +2363,11 @@ fun AddPlaceBottomSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Keşfet Akışında Paylaş", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("Keşfet Akışında Paylaş", fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = colors.onSurface)
                         Text(
                             text = if (shareToFeed) "Paylaşılan mekanlar otomatik 'Gittiklerim'e eklenir" else "Sadece senin kişisel defterinde saklanır",
                             fontSize = 11.sp,
-                            color = Color.Gray
+                            color = colors.onSurfaceVariant
                         )
                     }
                     Switch(
@@ -2388,7 +2395,7 @@ fun AddPlaceBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.secondary),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("Kaydet", color = Color.White, fontWeight = FontWeight.Bold)
@@ -2408,6 +2415,7 @@ fun EditPlaceBottomSheet(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
 
     var placeName by remember { mutableStateOf(place.placeName) }
     var district by remember { mutableStateOf(place.district) }
@@ -2478,7 +2486,7 @@ fun EditPlaceBottomSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color.White) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surface) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2486,7 +2494,7 @@ fun EditPlaceBottomSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Text("Mekanı Düzenle", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2C1A12))
+                Text("Mekanı Düzenle", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
             }
 
             item {
@@ -2597,7 +2605,7 @@ fun EditPlaceBottomSheet(
             }
 
             item {
-                Text("Durum", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Durum", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = status == "VISITED",
@@ -2657,15 +2665,15 @@ fun EditPlaceBottomSheet(
                         modifier = Modifier.size(52.dp),
                         shape = RoundedCornerShape(12.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = Color(0xFFFEF3C7),
-                            contentColor = Color(0xFFB45309)
+                            containerColor = colors.primaryContainer,
+                            contentColor = colors.onPrimaryContainer
                         )
                     ) {
                         if (isFetchingLocation) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.dp,
-                                color = Color(0xFFB45309)
+                                color = colors.onPrimaryContainer
                             )
                         } else {
                             Icon(
@@ -2678,7 +2686,7 @@ fun EditPlaceBottomSheet(
             }
 
             item {
-                Text("Kategori", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Kategori", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(PLACE_CATEGORIES) { cat ->
@@ -2691,12 +2699,12 @@ fun EditPlaceBottomSheet(
                                     imageVector = getCategoryIcon(cat),
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
-                                    tint = if (isSelected) Color.White else Color(0xFFD97706)
+                                    tint = if (isSelected) Color.White else colors.secondary
                                 )
                             },
                             label = { Text(cat) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFFD97706),
+                                selectedContainerColor = colors.secondary,
                                 selectedLabelColor = Color.White
                             )
                         )
@@ -2705,7 +2713,7 @@ fun EditPlaceBottomSheet(
             }
 
             item {
-                Text("Fiyat / Performans Seviyesi", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Fiyat / Performans Seviyesi", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 Spacer(modifier = Modifier.height(6.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(PRICE_OPTIONS) { option ->
@@ -2731,7 +2739,7 @@ fun EditPlaceBottomSheet(
             }
 
             item {
-                Text("Puan: ${String.format("%.1f", rating)} / 5.0", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Puan: ${String.format("%.1f", rating)} / 5.0", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                 Slider(
                     value = rating,
                     onValueChange = { rating = it },
@@ -2771,7 +2779,7 @@ fun EditPlaceBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD97706)),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.secondary),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("Değişiklikleri Kaydet", color = Color.White, fontWeight = FontWeight.Bold)
@@ -2788,6 +2796,7 @@ fun EmptyStateBox(
     title: String,
     message: String
 ) {
+    val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -2800,14 +2809,14 @@ fun EmptyStateBox(
         ) {
             Surface(
                 shape = CircleShape,
-                color = Color(0xFFFEF3C7),
+                color = colors.primaryContainer,
                 modifier = Modifier.size(64.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = Color(0xFFD97706),
+                        tint = colors.secondary,
                         modifier = Modifier.size(30.dp)
                     )
                 }
@@ -2816,12 +2825,12 @@ fun EmptyStateBox(
                 text = title,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF2C1A12),
+                color = colors.onBackground,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = message,
-                color = Color.Gray,
+                color = colors.onSurfaceVariant,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
@@ -2845,6 +2854,7 @@ fun UserProfileBottomSheet(
     onDeletePost: (String) -> Unit,
     onSaveToRoom: (PublicPlace) -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     val userPosts = remember(publicFeed, authorId) {
         publicFeed.filter { it.authorId == authorId }
     }
@@ -2869,7 +2879,7 @@ fun UserProfileBottomSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFFF8F4EE),
+        containerColor = colors.background,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         LazyColumn(
@@ -3000,7 +3010,7 @@ fun UserProfileBottomSheet(
                     text = "Paylaştığı Mekanlar (${userPosts.size})",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF2C1A12),
+                    color = colors.onBackground,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -3010,7 +3020,7 @@ fun UserProfileBottomSheet(
                     Text(
                         text = "Bu kullanıcının henüz herkese açık paylaşımı yok.",
                         fontSize = 13.sp,
-                        color = Color.Gray,
+                        color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp)
                     )
                 }

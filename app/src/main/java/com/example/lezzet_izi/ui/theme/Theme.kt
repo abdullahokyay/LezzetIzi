@@ -1,54 +1,56 @@
 package com.example.lezzet_izi.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = Color(0xFFFBBF24),
+    onPrimary = Color(0xFF2C1A12),
+    primaryContainer = Color(0xFF5D3A1A),
+    onPrimaryContainer = Color(0xFFFEF3C7),
+    secondary = Color(0xFFD97706),
+    onSecondary = Color.White,
+    background = Color(0xFF160E0A),
+    onBackground = Color(0xFFF5ECE3),
+    surface = Color(0xFF241610),
+    onSurface = Color(0xFFF5ECE3),
+    surfaceVariant = Color(0xFF332018),
+    onSurfaceVariant = Color(0xFFD7C8BA),
+    outline = Color(0xFF4A3328),
+    error = Color(0xFFFCA5A5),
+    onError = Color(0xFF450A0A)
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = Color(0xFF2C1A12),
     onPrimary = Color.White,
+    primaryContainer = Color(0xFFFEF3C7),
+    onPrimaryContainer = Color(0xFF2C1A12),
+    secondary = Color(0xFFD97706),
     onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    background = Color(0xFFF8F4EE),
+    onBackground = Color(0xFF2C1A12),
+    surface = Color.White,
+    onSurface = Color(0xFF2C1A12),
+    surfaceVariant = Color(0xFFF3EFEA),
+    onSurfaceVariant = Color(0xFF786B63),
+    outline = Color(0xFFE7DFD5),
+    error = Color(0xFFDC2626),
+    onError = Color.White
 )
 
 @Composable
 fun Lezzet_iziTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     MaterialTheme(
         colorScheme = colorScheme,
