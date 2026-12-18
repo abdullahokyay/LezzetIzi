@@ -81,6 +81,13 @@ val PRICE_OPTIONS = listOf(
     PriceOption("₺₺₺₺", "₺₺₺₺ • Lüks", Color(0xFFF3E8FF), Color(0xFF6B21A8))
 )
 
+enum class SortOption(val label: String) {
+    NEWEST("En Yeni"),
+    RATING("En Yüksek Puan"),
+    PRICE("En Uygun Fiyat"),
+    MOST_LIKED("En Çok Beğeni")
+}
+
 fun getPriceOption(priceLevel: String): PriceOption {
     return PRICE_OPTIONS.find { it.code == priceLevel }
         ?: PriceOption(priceLevel, priceLevel, Color(0xFFFFFBEB), Color(0xFFB45309))
@@ -111,6 +118,9 @@ fun MainScreen(
     var editingPlace by remember { mutableStateOf<PlaceEntity?>(null) }
     var activeCommentPost by remember { mutableStateOf<PublicPlace?>(null) }
     var previewImages by remember { mutableStateOf<Pair<List<String>, Int>?>(null) }
+    var selectedProfileUser by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var selectedSort by remember { mutableStateOf(SortOption.NEWEST) }
+    var showSortMenu by remember { mutableStateOf(false) }
 
     val selectedCategory by placeViewModel.selectedCategory.collectAsState()
     val selectedStatus by placeViewModel.selectedStatus.collectAsState()
@@ -118,6 +128,23 @@ fun MainScreen(
     val publicFeed by placeViewModel.publicFeed.collectAsState()
     val myPlaces by placeViewModel.myPlaces.collectAsState()
     val savedRemoteIds by placeViewModel.savedRemoteIds.collectAsState()
+
+    val sortedPublicFeed = remember(publicFeed, selectedSort) {
+        when (selectedSort) {
+            SortOption.NEWEST -> publicFeed
+            SortOption.RATING -> publicFeed.sortedByDescending { it.rating }
+            SortOption.PRICE -> publicFeed.sortedBy { it.priceLevel.length }
+            SortOption.MOST_LIKED -> publicFeed.sortedByDescending { it.likedBy.size }
+        }
+    }
+
+    val sortedMyPlaces = remember(myPlaces, selectedSort) {
+        when (selectedSort) {
+            SortOption.NEWEST, SortOption.MOST_LIKED -> myPlaces
+            SortOption.RATING -> myPlaces.sortedByDescending { it.rating }
+            SortOption.PRICE -> myPlaces.sortedBy { it.priceLevel.length }
+        }
+    }
 
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -254,17 +281,68 @@ fun MainScreen(
                             )
                         },
                         trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { placeViewModel.updateSearchQuery("") },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Temizle",
-                                        tint = Color.Gray,
-                                        modifier = Modifier.size(16.dp)
-                                    )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { placeViewModel.updateSearchQuery("") },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Temizle",
+                                            tint = Color.Gray,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                Box {
+                                    IconButton(
+                                        onClick = { showSortMenu = true },
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Sort,
+                                            contentDescription = "Sırala",
+                                            tint = if (selectedSort == SortOption.NEWEST) Color(0xFF786B63) else amber,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showSortMenu,
+                                        onDismissRequest = { showSortMenu = false },
+                                        modifier = Modifier.background(Color.White)
+                                    ) {
+                                        val options = if (selectedTab == 0) {
+                                            SortOption.entries
+                                        } else {
+                                            SortOption.entries.filter { it != SortOption.MOST_LIKED }
+                                        }
+                                        options.forEach { option ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        text = option.label,
+                                                        fontWeight = if (selectedSort == option) FontWeight.Bold else FontWeight.Normal,
+                                                        color = if (selectedSort == option) amber else espresso
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    if (selectedSort == option) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Check,
+                                                            contentDescription = null,
+                                                            tint = amber,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
+                                                },
+                                                onClick = {
+                                                    selectedSort = option
+                                                    showSortMenu = false
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         },
@@ -324,7 +402,7 @@ fun MainScreen(
 
             when (selectedTab) {
                 0 -> {
-                    if (publicFeed.isEmpty()) {
+                    if (sortedPublicFeed.isEmpty()) {
                         EmptyStateBox(
                             icon = Icons.Default.Explore,
                             title = "Keşfet Akışı Şu An Sakin",
@@ -335,7 +413,7 @@ fun MainScreen(
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            items(publicFeed, key = { it.id }) { post ->
+                            items(sortedPublicFeed, key = { it.id }) { post ->
                                 val isLiked = post.likedBy.contains(placeViewModel.currentUserId)
                                 val isOwner = post.authorId == placeViewModel.currentUserId
                                 val isSaved = savedRemoteIds.contains(post.id)
@@ -345,6 +423,9 @@ fun MainScreen(
                                     isLiked = isLiked,
                                     isOwner = isOwner,
                                     isSaved = isSaved,
+                                    onAuthorClick = {
+                                        selectedProfileUser = post.authorId to post.authorName
+                                    },
                                     onImageClick = { images, index ->
                                         previewImages = images to index
                                     },
@@ -402,7 +483,7 @@ fun MainScreen(
                         }
                     }
 
-                    if (myPlaces.isEmpty()) {
+                    if (sortedMyPlaces.isEmpty()) {
                         EmptyStateBox(
                             icon = Icons.AutoMirrored.Filled.MenuBook,
                             title = "Defterin Henüz Boş",
@@ -413,7 +494,7 @@ fun MainScreen(
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 88.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            items(myPlaces, key = { it.id }) { place ->
+                            items(sortedMyPlaces, key = { it.id }) { place ->
                                 MyRoomPlaceCard(
                                     place = place,
                                     onImageClick = { images, index ->
@@ -505,6 +586,44 @@ fun MainScreen(
                 base64List = images,
                 initialPage = initialIndex,
                 onDismiss = { previewImages = null }
+            )
+        }
+
+        selectedProfileUser?.let { (authorId, authorName) ->
+            UserProfileBottomSheet(
+                authorId = authorId,
+                authorName = authorName,
+                publicFeed = publicFeed,
+                currentUserId = placeViewModel.currentUserId,
+                savedRemoteIds = savedRemoteIds,
+                onDismiss = { selectedProfileUser = null },
+                onImageClick = { images, index ->
+                    previewImages = images to index
+                },
+                onOpenMaps = { name, district ->
+                    LocationUtils.openInMaps(context, name, district)
+                },
+                onLike = { post -> placeViewModel.toggleLikePost(post) },
+                onCommentClick = { post ->
+                    selectedProfileUser = null
+                    activeCommentPost = post
+                },
+                onDeletePost = { postId ->
+                    placeViewModel.deletePublicPost(postId)
+                    scope.launch { snackbarHostState.showSnackbar("Gönderi keşfet akışından silindi.") }
+                },
+                onSaveToRoom = { post ->
+                    val wasSaved = savedRemoteIds.contains(post.id)
+                    placeViewModel.saveFeedItemToRoom(post)
+                    scope.launch {
+                        val msg = if (wasSaved) {
+                            "'${post.placeName}' defterinden çıkarıldı."
+                        } else {
+                            "'${post.placeName}' defterine (Gidilecekler) eklendi!"
+                        }
+                        snackbarHostState.showSnackbar(msg)
+                    }
+                }
             )
         }
     }
@@ -758,6 +877,7 @@ fun PublicFeedCard(
     isLiked: Boolean,
     isOwner: Boolean,
     isSaved: Boolean,
+    onAuthorClick: () -> Unit,
     onImageClick: (List<String>, Int) -> Unit,
     onOpenMaps: () -> Unit,
     onLike: () -> Unit,
@@ -824,6 +944,7 @@ fun PublicFeedCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
+                        onClick = onAuthorClick,
                         shape = CircleShape,
                         color = Color.Black.copy(alpha = 0.52f)
                     ) {
@@ -2595,6 +2716,212 @@ fun EmptyStateBox(
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center
             )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UserProfileBottomSheet(
+    authorId: String,
+    authorName: String,
+    publicFeed: List<PublicPlace>,
+    currentUserId: String,
+    savedRemoteIds: Set<String>,
+    onDismiss: () -> Unit,
+    onImageClick: (List<String>, Int) -> Unit,
+    onOpenMaps: (String, String) -> Unit,
+    onLike: (PublicPlace) -> Unit,
+    onCommentClick: (PublicPlace) -> Unit,
+    onDeletePost: (String) -> Unit,
+    onSaveToRoom: (PublicPlace) -> Unit
+) {
+    val userPosts = remember(publicFeed, authorId) {
+        publicFeed.filter { it.authorId == authorId }
+    }
+    val totalLikes = remember(userPosts) { userPosts.sumOf { it.likedBy.size } }
+    val avgRating = remember(userPosts) {
+        if (userPosts.isEmpty()) 0f else userPosts.map { it.rating }.average().toFloat()
+    }
+    val topDistrict = remember(userPosts) {
+        userPosts
+            .map { it.district.trim() }
+            .filter { it.isNotBlank() }
+            .groupingBy { it }
+            .eachCount()
+            .maxByOrNull { it.value }?.key
+    }
+    val badgeTitle = when {
+        userPosts.size >= 15 -> "🏆 Usta Degüstatör"
+        userPosts.size >= 8 -> "⭐ Şehir Gurmesi"
+        userPosts.size >= 3 -> "🔥 Lezzet Avcısı"
+        else -> "🌱 Yeni Kaşif"
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Color(0xFFF8F4EE),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.88f)
+        ) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(Color(0xFF2C1A12), Color(0xFF5D4037))
+                                )
+                            )
+                            .padding(18.dp)
+                    ) {
+                        Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = Color(0xFFD97706),
+                                    border = BorderStroke(2.dp, Color(0xFFFBBF24)),
+                                    modifier = Modifier.size(56.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = authorName.take(1).uppercase(),
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(14.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "@$authorName",
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    if (!topDistrict.isNullOrBlank()) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.LocationOn,
+                                                contentDescription = null,
+                                                tint = Color(0xFFFCA5A5),
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text(
+                                                text = "Favori Bölge: $topDistrict",
+                                                fontSize = 12.sp,
+                                                color = Color.White.copy(alpha = 0.8f)
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = Color(0xFFFEF3C7)
+                                    ) {
+                                        Text(
+                                            text = badgeTitle,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFB45309),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(14.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    "Paylaşım" to "${userPosts.size}",
+                                    "Beğeni" to "$totalLikes",
+                                    "Ort. Puan" to if (userPosts.isEmpty()) "-" else String.format("%.1f", avgRating)
+                                ).forEach { (label, value) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color.White.copy(alpha = 0.12f),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            modifier = Modifier.padding(vertical = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = value,
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color(0xFFFBBF24)
+                                            )
+                                            Text(
+                                                text = label,
+                                                fontSize = 11.sp,
+                                                color = Color.White.copy(alpha = 0.8f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Text(
+                    text = "Paylaştığı Mekanlar (${userPosts.size})",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF2C1A12),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+
+            if (userPosts.isEmpty()) {
+                item {
+                    Text(
+                        text = "Bu kullanıcının henüz herkese açık paylaşımı yok.",
+                        fontSize = 13.sp,
+                        color = Color.Gray,
+                        modifier = Modifier.padding(vertical = 24.dp)
+                    )
+                }
+            } else {
+                items(userPosts, key = { it.id }) { post ->
+                    PublicFeedCard(
+                        post = post,
+                        isLiked = post.likedBy.contains(currentUserId),
+                        isOwner = post.authorId == currentUserId,
+                        isSaved = savedRemoteIds.contains(post.id),
+                        onAuthorClick = {},
+                        onImageClick = onImageClick,
+                        onOpenMaps = { onOpenMaps(post.placeName, post.district) },
+                        onLike = { onLike(post) },
+                        onCommentClick = { onCommentClick(post) },
+                        onDeletePost = { onDeletePost(post.id) },
+                        onSaveToRoom = { onSaveToRoom(post) }
+                    )
+                }
+            }
         }
     }
 }
