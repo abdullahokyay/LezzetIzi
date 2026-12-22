@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "216828718334",
+    "project_id": "lezzetizi-cb31f",
+    "storage_bucket": "lezzetizi-cb31f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:216828718334:android:b595649969c7f2d53c49af",
+        "android_client_info": {
+          "package_name": "com.example.lezzet_izi"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKrs49yJq1sjrVUjNcYYpYW-eT0GXNL2c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

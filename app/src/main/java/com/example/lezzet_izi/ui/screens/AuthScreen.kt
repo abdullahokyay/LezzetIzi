@@ -50,10 +50,10 @@ fun AuthScreen(
     val displayError = localError ?: authError
 
     val focusManager = LocalFocusManager.current
+    val colors = MaterialTheme.colorScheme
     val espresso = Color(0xFF2C1A12)
     val warmMocha = Color(0xFF5D4037)
-    val amber = Color(0xFFD97706)
-    val creamBg = Color(0xFFF8F4EE)
+    val amber = colors.secondary
 
     fun submitForm() {
         focusManager.clearFocus()
@@ -78,7 +78,7 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(creamBg)
+            .background(colors.background)
     ) {
         Box(
             modifier = Modifier
@@ -161,8 +161,8 @@ fun AuthScreen(
 
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                border = BorderStroke(1.dp, Color(0xFFEAE2D6)),
+                colors = CardDefaults.cardColors(containerColor = colors.surface),
+                border = BorderStroke(1.dp, colors.outline),
                 elevation = CardDefaults.cardElevation(6.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -173,7 +173,7 @@ fun AuthScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = creamBg,
+                        color = colors.surfaceVariant,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -191,14 +191,14 @@ fun AuthScreen(
                                         infoMessage = null
                                     },
                                     shape = RoundedCornerShape(11.dp),
-                                    color = if (selected) espresso else Color.Transparent,
+                                    color = if (selected) colors.primary else Color.Transparent,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Text(
                                         text = title,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (selected) Color.White else Color(0xFF786B63),
+                                        color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.padding(vertical = 10.dp)
                                     )
@@ -213,7 +213,7 @@ fun AuthScreen(
                         text = if (isLoginMode) "Tekrar Hoş Geldin" else "Gurme Hesabını Oluştur",
                         fontSize = 19.sp,
                         fontWeight = FontWeight.Bold,
-                        color = espresso
+                        color = colors.onSurface
                     )
                     Text(
                         text = if (isLoginMode) {
@@ -222,7 +222,7 @@ fun AuthScreen(
                             "Saniyeler içinde katıl ve mekan keşfine başla."
                         },
                         fontSize = 12.sp,
-                        color = Color.Gray
+                        color = colors.onSurfaceVariant
                     )
 
                     Spacer(modifier = Modifier.height(18.dp))
@@ -252,8 +252,10 @@ fun AuthScreen(
                         ),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = amber,
-                            unfocusedBorderColor = Color(0xFFE5DDD3),
-                            focusedLabelColor = espresso
+                            unfocusedBorderColor = colors.outline,
+                            focusedLabelColor = colors.primary,
+                            focusedTextColor = colors.onSurface,
+                            unfocusedTextColor = colors.onSurface
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -279,7 +281,7 @@ fun AuthScreen(
                                 Icon(
                                     imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                     contentDescription = if (passwordVisible) "Şifreyi Gizle" else "Şifreyi Göster",
-                                    tint = Color.Gray
+                                    tint = colors.onSurfaceVariant
                                 )
                             }
                         },
@@ -295,11 +297,14 @@ fun AuthScreen(
                         ),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = amber,
-                            unfocusedBorderColor = Color(0xFFE5DDD3),
-                            focusedLabelColor = espresso
+                            unfocusedBorderColor = colors.outline,
+                            focusedLabelColor = colors.primary,
+                            focusedTextColor = colors.onSurface,
+                            unfocusedTextColor = colors.onSurface
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
+
                     if (isLoginMode) {
                         Box(
                             modifier = Modifier.fillMaxWidth(),
@@ -322,6 +327,7 @@ fun AuthScreen(
                             }
                         }
                     }
+
                     AnimatedVisibility(visible = !infoMessage.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -351,6 +357,7 @@ fun AuthScreen(
                             }
                         }
                     }
+
                     AnimatedVisibility(visible = !displayError.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -388,8 +395,8 @@ fun AuthScreen(
                         enabled = !isLoading,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = espresso,
-                            contentColor = Color.White
+                            containerColor = colors.primary,
+                            contentColor = colors.onPrimary
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -397,7 +404,7 @@ fun AuthScreen(
                     ) {
                         if (isLoading) {
                             CircularProgressIndicator(
-                                color = Color(0xFFFBBF24),
+                                color = if (colors.primary == Color(0xFFFBBF24)) colors.onPrimary else Color(0xFFFBBF24),
                                 strokeWidth = 2.5.dp,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -411,7 +418,7 @@ fun AuthScreen(
                             Icon(
                                 imageVector = Icons.Default.ArrowForward,
                                 contentDescription = null,
-                                tint = Color(0xFFFBBF24),
+                                tint = if (colors.primary == Color(0xFFFBBF24)) colors.onPrimary else Color(0xFFFBBF24),
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -433,7 +440,7 @@ fun AuthScreen(
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Çevrimdışı Defter", fontSize = 11.sp, color = Color(0xFF786B63))
+                    Text("Çevrimdışı Defter", fontSize = 11.sp, color = colors.onSurfaceVariant)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
@@ -443,22 +450,23 @@ fun AuthScreen(
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Topluluk Keşfi", fontSize = 11.sp, color = Color(0xFF786B63))
+                    Text("Topluluk Keşfi", fontSize = 11.sp, color = colors.onSurfaceVariant)
                 }
             }
         }
     }
+
     if (showForgotPasswordDialog) {
         AlertDialog(
             onDismissRequest = {
                 if (!isSendingReset) showForgotPasswordDialog = false
             },
-            containerColor = Color.White,
+            containerColor = colors.surface,
             shape = RoundedCornerShape(20.dp),
             icon = {
                 Surface(
                     shape = CircleShape,
-                    color = Color(0xFFFEF3C7),
+                    color = colors.primaryContainer,
                     modifier = Modifier.size(48.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -475,7 +483,7 @@ fun AuthScreen(
                 Text(
                     text = "Şifreni Sıfırla",
                     fontWeight = FontWeight.Bold,
-                    color = espresso,
+                    color = colors.onSurface,
                     fontSize = 18.sp
                 )
             },
@@ -484,7 +492,7 @@ fun AuthScreen(
                     Text(
                         text = "Hesabına kayıtlı e-posta adresini gir, şifre sıfırlama bağlantısını hemen gönderelim.",
                         fontSize = 13.sp,
-                        color = Color(0xFF4B5563)
+                        color = colors.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = resetEmail,
@@ -498,14 +506,17 @@ fun AuthScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = amber,
-                            focusedLabelColor = espresso
+                            unfocusedBorderColor = colors.outline,
+                            focusedLabelColor = colors.primary,
+                            focusedTextColor = colors.onSurface,
+                            unfocusedTextColor = colors.onSurface
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!resetDialogError.isNullOrBlank()) {
                         Text(
                             text = resetDialogError ?: "",
-                            color = Color(0xFFDC2626),
+                            color = colors.error,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -536,17 +547,20 @@ fun AuthScreen(
                         )
                     },
                     enabled = !isSendingReset,
-                    colors = ButtonDefaults.buttonColors(containerColor = espresso),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primary,
+                        contentColor = colors.onPrimary
+                    ),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     if (isSendingReset) {
                         CircularProgressIndicator(
-                            color = Color(0xFFFBBF24),
+                            color = if (colors.primary == Color(0xFFFBBF24)) colors.onPrimary else Color(0xFFFBBF24),
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(16.dp)
                         )
                     } else {
-                        Text("Bağlantı Gönder", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("Bağlantı Gönder", fontWeight = FontWeight.Bold)
                     }
                 }
             },
@@ -555,7 +569,7 @@ fun AuthScreen(
                     onClick = { showForgotPasswordDialog = false },
                     enabled = !isSendingReset
                 ) {
-                    Text("İptal", color = Color.Gray)
+                    Text("İptal", color = colors.onSurfaceVariant)
                 }
             }
         )
