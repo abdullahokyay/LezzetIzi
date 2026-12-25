@@ -150,7 +150,8 @@ class PlaceRepository(
             .orderBy("createdAt", Query.Direction.ASCENDING)
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
-                    close(error)
+                    trySend(emptyList())
+                    close()
                     return@addSnapshotListener
                 }
                 val list = snapshot?.documents?.mapNotNull { doc ->
@@ -168,8 +169,10 @@ class PlaceRepository(
 
     suspend fun addComment(postId: String, text: String) {
         if (text.isBlank()) return
+        val user = auth.currentUser ?: return
         val commentMap = hashMapOf(
-            "authorName" to (auth.currentUser?.email?.substringBefore("@") ?: "Gurme"),
+            "authorId" to user.uid,
+            "authorName" to (user.email?.substringBefore("@") ?: "Gurme"),
             "text" to text.trim(),
             "createdAt" to System.currentTimeMillis()
         )
